@@ -6,7 +6,7 @@ import {spawn} from 'node:child_process';
 import {Store} from './store.mjs';
 import {Workspace,allowedName} from './tools.mjs';
 import {Engine} from './engine.mjs';
-import {availability} from './providers.mjs';
+import {availability,callModel} from './providers.mjs';
 export async function authenticate(req,env,fetcher=fetch){
  const origin=env.LAMBERT_PUBLIC_SITE_URL;
  if(!origin||!/^https:\/\//.test(origin))throw Error('site_not_configured');
@@ -17,7 +17,7 @@ export async function authenticate(req,env,fetcher=fetch){
  if(!r.ok)throw Error('auth_required');const u=await r.json();
  if(!u.id||!String(env.STUDIO_ALLOWED_USER_IDS||'').split(',').map(x=>x.trim()).includes(u.id))throw Error('studio_access_denied');return u.id;
 }
-export function createServer(store,engine,{env=process.env,auth=authenticate,policy=[]}={}){
+export function createServer(store,engine,{env=process.env,auth=authenticate,policy=[],chatCall=callModel}={}){
  return http.createServer(async(req,res)=>{
   res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');
   const reply=(code,obj)=>{res.writeHead(code);res.end(JSON.stringify(obj));};
@@ -25,6 +25,7 @@ export function createServer(store,engine,{env=process.env,auth=authenticate,pol
    const owner=await auth(req,env);const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'){
     if(url.pathname==='/api/studio/status')return reply(200,{providers:availability(env),disabled:Object.keys(availability(env)).filter(p=>!store.enabled(p)),reservedProviders:['gpt','kimi'],allowedFiles:policy,tests:Object.keys(engine.workspace.tests)});
+    if(url.pathname==='/api/studio/chat')return reply(200,{messages:store.chat(owner)});
     if(url.pathname==='/api/studio/tasks')return reply(200,{tasks:store.list(owner)});
     const id=url.pathname.split('/')[4],t=store.get(id);if(!t||t.owner!==owner)return reply(404,{error:'not_found'});
     return reply(200,{task:t,events:store.events(id)});
@@ -32,6 +33,15 @@ export function createServer(store,engine,{env=process.env,auth=authenticate,pol
    if(req.method!=='POST')return reply(405,{error:'method'});
    let data='';for await(const c of req){data+=c;if(Buffer.byteLength(data)>20000)return reply(413,{error:'body_too_large'});}
    const b=JSON.parse(data||'{}');
+   if(url.pathname==='/api/studio/chat'){
+    if(typeof b.message!=='string'||!b.message.trim()||b.message.length>2000)return reply(400,{error:'invalid_message'});
+    if(store.chat(owner,200).length>=200)return reply(409,{error:'conversation_limit'});
+    const previous=store.chat(owner,20),message=b.message.trim();store.addChat(owner,'user',message);
+    const system='你是 Lambert 工作台的产品评审助手。用简体中文回答，优先给出具体依据、风险和可执行建议；只回答产品评审问题，不声称执行工具或修改代码。';
+    const messages=[{role:'system',content:system},...previous.map(x=>({role:x.role,content:x.content})),{role:'user',content:message}];
+    try{const result=await chatCall('deepseek',messages,{env,maxTokens:1200});store.addChat(owner,'assistant',result.content,result.actualModel,result.usage);return reply(200,{message:{role:'assistant',content:result.content,model:result.actualModel??'未知',usage:result.usage??null}});}
+    catch(e){return reply(502,{error:e.code||'provider_failed'});}
+   }
    if(url.pathname==='/api/studio/tasks'){
     if(store.list(owner).length>=100)return reply(409,{error:'task_limit'});
     if(typeof b.goal!=='string'||b.goal.length<3||b.goal.length>3000||!Array.isArray(b.files)||b.files.length>4||!b.files.length||b.files.some(f=>!allowedName(f)||!policy.includes(f))||[b.constraints,b.acceptance].some(v=>v!==undefined&&(typeof v!=='string'||v.length>3000)))return reply(400,{error:'invalid_task'});

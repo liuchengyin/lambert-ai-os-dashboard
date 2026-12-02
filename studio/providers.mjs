@@ -10,11 +10,11 @@ export function classify(status) {
 export function availability(env=process.env) {
   return Object.fromEntries(Object.entries(providers).map(([id,p])=>[id,{model:p.model,configured:Boolean(env[p.key])}]));
 }
-export async function callModel(id,messages,{env=process.env,fetcher=fetch,smoke=false}={}) {
+export async function callModel(id,messages,{env=process.env,fetcher=fetch,smoke=false,maxTokens=4096}={}) {
   const p=providers[id];if(!p)throw new ProviderError('unsupported_provider');
   if(!env[p.key])throw new ProviderError('not_configured');
   let r;
-  try {r=await fetcher(p.url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(60000),headers:{'Content-Type':'application/json',Authorization:'Bearer '+env[p.key]},body:JSON.stringify({model:p.model,messages,stream:false,max_tokens:smoke?1024:4096,thinking:{type:id==='glm'?'enabled':'disabled'}})});}
+  try {r=await fetcher(p.url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(60000),headers:{'Content-Type':'application/json',Authorization:'Bearer '+env[p.key]},body:JSON.stringify({model:p.model,messages,stream:false,max_tokens:smoke?1024:maxTokens,thinking:{type:id==='glm'?'enabled':'disabled'}})});}
   catch(e){throw new ProviderError(e.name==='TimeoutError'||e.name==='AbortError'?'timeout':'connection');}
   if(!r.ok)throw new ProviderError(classify(r.status));
   let data;try{data=await r.json();}catch{throw new ProviderError('invalid_response');}
