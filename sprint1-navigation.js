@@ -7,10 +7,10 @@
   const groups=[
     {id:'work',title:'执行区',pages:['home','projects','tasks','review']},
     {id:'growth',title:'成长区',pages:['writing','reading','english']},
-    {id:'tools',title:'工具区',pages:['knowledge','logistics','master','settings']}
+    {id:'tools',title:'工具区',pages:['knowledge','logistics','master','settings','ai-studio']}
   ];
-  const names={home:'今日总览',projects:'项目看板',tasks:'任务中心',review:'每日复盘',writing:'每日记录',reading:'每日阅读',english:'英语学习',knowledge:'常用链接',logistics:'物流Draw',master:'画Master',settings:'设置'};
-  const icons={home:'⌂',projects:'▦',tasks:'☑',review:'◷',writing:'✎',reading:'▤',english:'◎',knowledge:'↗',logistics:'◇',master:'▧',settings:'⚙'};
+  const names={home:'今日总览',projects:'项目看板',tasks:'任务中心',review:'每日复盘',writing:'每日记录',reading:'每日阅读',english:'英语学习',knowledge:'常用链接',logistics:'物流Draw',master:'画Master',settings:'设置','ai-studio':'AI 接班工作室'};
+  const icons={home:'⌂',projects:'▦',tasks:'☑',review:'◷',writing:'✎',reading:'▤',english:'◎',knowledge:'↗',logistics:'◇',master:'▧',settings:'⚙','ai-studio':'✦'};
   const stored=(()=>{try{return JSON.parse((window.LambertPrivateStorage||localStorage).getItem('s1_nav_groups_v1'))||{}}catch{return {}}})();
   // Desktop compact rail: persist only presentation state, never alter module data.
   const COLLAPSE_KEY='s1_sidebar_collapsed_v1';
@@ -46,13 +46,19 @@
     title.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}});
     section.append(title,items);nav.appendChild(section);nodes[g.id]=items;
   });
-  // Independent AI meeting room: no heavy room scripts enter the workspace bootstrap.
-  const roomLink=document.createElement('a');
-  roomLink.href='ai-studio.html';roomLink.className='s1-ai-room-link';
-  roomLink.textContent='✦ AI 接班工作室';roomLink.title='持久任务与模型接班';
-  roomLink.style.cssText='display:block;padding:11px 14px;margin:3px 0;border-radius:10px;text-decoration:none;color:inherit;font-size:14px;background:rgba(109,82,165,.09)';
+  // Open the studio as a view inside the existing workspace shell.
+  const roomLink=document.createElement('button');
+  roomLink.type='button';roomLink.dataset.v='ai-studio';roomLink.className='s1-ai-room-link';
+  roomLink.textContent='AI 接班工作室';roomLink.title='在工作台内打开 AI 接班工作室';
   nodes.tools.appendChild(roomLink);
-  roomLink.addEventListener('click',()=>{aside.classList.remove('s1-mobile-open')});
+  roomLink.addEventListener('click',()=>{window.openView('ai-studio');aside.classList.remove('s1-mobile-open')});
+  const main=document.querySelector('.shell>main');
+  if(main&&!document.getElementById('ai-studio')){
+    const view=document.createElement('section');view.id='ai-studio';view.className='view';
+    const frame=document.createElement('iframe');frame.id='s1AiStudioFrame';frame.title='AI 接班工作室';frame.src='/ai-studio.html?embed=workspace';frame.loading='lazy';
+    frame.style.cssText='display:block;width:100%;height:calc(100vh - 110px);min-height:620px;border:0;border-radius:14px;background:#f5f4fa';
+    view.appendChild(frame);main.appendChild(view);
+  }
   const mobile=document.createElement('button');mobile.type='button';mobile.className='s1-mobile-nav-toggle';mobile.setAttribute('aria-expanded','false');mobile.textContent='☰ 菜单';
   aside.insertBefore(mobile,nav);
   mobile.onclick=()=>{const open=aside.classList.toggle('s1-mobile-open');mobile.setAttribute('aria-expanded',String(open));mobile.textContent=open?'× 收起菜单':'☰ 菜单'};
@@ -80,7 +86,7 @@
 
 // GLM Flash navigation draft, corrected to use the existing view router and URL.
 (function(){
-  const original=window.openView,allowed=new Set(['home','projects','tasks','review','writing','reading','english','knowledge','logistics','master']);
+  const original=window.openView,allowed=new Set(['home','projects','tasks','review','writing','reading','english','knowledge','logistics','master','ai-studio']);
   if(typeof original!=='function')return;
   const KEY='s1_last_view_v1';
   const read=()=>{try{return (window.LambertPrivateStorage||localStorage).getItem(KEY)}catch{return null}};
