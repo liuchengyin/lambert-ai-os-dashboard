@@ -6,7 +6,7 @@
   const get=(k,fallback)=>{try{return (window.LambertData?window.LambertData.read(k,null):JSON.parse((window.LambertPrivateStorage||localStorage).getItem(k)))??fallback}catch{return fallback}};
   const set=(k,v)=>{try{(window.LambertData?window.LambertData.write(k,v):(window.LambertPrivateStorage||localStorage).setItem(k,JSON.stringify(v)))}catch{}};
   const date=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
-  let busy=false,booted=false,lastHash='',result=null,generatedAt='',notice='',loginPending=null;
+  let busy=false,booted=false,lastHash='',result=null,generatedAt='',notice='',modelInfo={};
   const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el};
   function snapshot(){
     const tasks=get('tasks',[]).filter(t=>t&&t.status!=='已完成'&&t.title).slice(0,200);
@@ -36,12 +36,12 @@
     card.append(title);
     if(notice)card.append(node('p','ai-note',notice));
     if(get(CONSENT,false)!==true){
-      card.append(node('p','ai-note','启用后，每天首次打开工作台自动分析任务，也可手动刷新。任务摘要会发送给 DeepSeek；不会上传复盘或笔记。'));
-      card.append(button('同意发送任务摘要并启用',async()=>{set(CONSENT,true);draw();try{if(await login())analyze(true)}catch{draw('登录连接失败，请检查网络后重试。')}},'ai-primary'));
+      card.append(node('p','ai-note','启用后，每天首次打开工作台自动分析任务，也可手动刷新。最多30项任务和15个项目的摘要会发送给 DeepSeek；不会上传复盘或笔记。'));
+      card.append(button('同意发送任务摘要并启用',()=>{set(CONSENT,true);draw();analyze(true)},'ai-primary'));
       return;
     }
     if(!result){
-      if(!notice)card.append(node('p','ai-note','尚无分析结果。首次分析需要先完成安全登录和 API 配置。'));
+      if(!notice)card.append(node('p','ai-note','尚无分析结果。需要登录工作台原账号；DeepSeek 密钥由阿里云服务端读取。'));
       card.append(button('关闭 AI 自动分析',()=>{set(CONSENT,false);draw()},'ai-quiet'));
       return;
     }
@@ -56,56 +56,17 @@
     }
     for(const x of result.alerts||[])card.append(node('p','ai-alert','注意：'+x.reason));
     const stale=lastHash&&lastHash!==hash(snapshot());
-    card.append(node('div','ai-footer',(generatedAt?'分析于 '+new Date(generatedAt).toLocaleString('zh-CN'):'')+(stale?' · 任务有变化，可重新分析':'')));
+    const model=modelInfo.actualModel||`实际型号未知（请求 ${modelInfo.requestedModel||'DeepSeek'}）`,usage=modelInfo.usage?`输入 ${modelInfo.usage.input} / 输出 ${modelInfo.usage.output} tokens`:'token 用量未知';
+    card.append(node('div','ai-footer',(generatedAt?'分析于 '+new Date(generatedAt).toLocaleString('zh-CN'):'')+' · '+model+' · '+usage+(stale?' · 任务有变化，可重新分析':'')));
     card.append(button('关闭 AI 自动分析',()=>{set(CONSENT,false);draw()},'ai-quiet'));
   }
   async function call(payload){
-    const r=await fetch('/api/ai-analyze',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(40000)});
-    const j=await r.json().catch(()=>({ok:false,code:'invalid_response'}));
-    return {status:r.status,...j};
-  }
-  async function login(){
-    if(loginPending)return loginPending;
-    loginPending=performLogin();
-    try{return await loginPending}finally{loginPending=null}
-  }
-  async function performLogin(){
-    return new Promise(resolve=>{
-      const dialog=node('dialog','ai-login-dialog'),form=node('form');
-      form.method='dialog';
-      form.append(node('h3','','AI 安全登录'),node('p','','请输入 Vercel 配置的个人 AI 访问密码（不是 DeepSeek API Key）。'));
-      const input=node('input');input.type='password';input.autocomplete='current-password';input.required=true;input.maxLength=256;input.setAttribute('aria-label','AI 访问密码');
-      const error=node('p','ai-login-error');error.setAttribute('role','alert');
-      let pending=false;
-      const actions=node('div','ai-login-actions');
-      const cancel=button('取消',()=>dialog.close('cancel'));
-      const confirm=button('登录',submitLogin,'ai-primary');
-      actions.append(cancel,confirm);form.append(input,error,actions);dialog.append(form);document.body.append(dialog);
-      form.addEventListener('submit',e=>{e.preventDefault();submitLogin()});
-      async function submitLogin(){
-        if(pending||!form.reportValidity())return;
-        pending=true;confirm.disabled=true;confirm.textContent='登录中…';error.textContent='';
-        try{
-          const out=await call({action:'login',password:input.value});
-          if(!dialog.isConnected)return;
-          if(out.ok){dialog.close('ok');return}
-          const messages={
-            not_configured:'AI 服务端配置未完成（503），请检查 Preview 环境变量。',
-            wrong_password:'访问密码不匹配（401），请输入 AI_ACCESS_PASSWORD，不是 API Key。',
-            rate_limited:'登录尝试次数过多（429），请等待一小时后重试。',
-            temporarily_unavailable:'登录服务暂不可用（503），请检查服务配置与网络。',
-            rate_store_unavailable:'限流数据库连接失败（503），请检查 Upstash REST URL 和 Token。',
-            origin:'请求来源校验失败（403），请从当前 Preview 地址打开网页。',
-            invalid_response:'服务端未返回有效 JSON，请检查部署及网络。'
-          };
-          error.textContent=messages[out.code]||('AI 登录失败（HTTP '+out.status+'，'+(out.code||'unknown')+'）。');
-          draw(error.textContent);input.focus();input.select();
-        }catch{if(dialog.isConnected)error.textContent='连接失败，请检查网络后重试。'}
-        finally{pending=false;if(dialog.isConnected){confirm.disabled=false;confirm.textContent='登录'}}
-      }
-      dialog.addEventListener('close',()=>{const ok=dialog.returnValue==='ok';input.value='';dialog.remove();resolve(ok)},{once:true});
-      dialog.showModal();input.focus();
-    });
+    let access;try{access=await window.LambertAccount?.accessContext?.()}catch{return {status:401,ok:false,code:'auth_required'}}
+    if(!access?.accessToken)return {status:401,ok:false,code:'auth_required'};
+    const body={...payload,requestId:payload.requestId||crypto.randomUUID()};
+    const r=await fetch('/api/studio/analyze',{method:'POST',credentials:'same-origin',headers:{Authorization:'Bearer '+access.accessToken,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(40000)});
+    const j=await r.json().catch(()=>({ok:false,error:'invalid_response'}));
+    return {status:r.status,...j,code:j.error||j.code};
   }
   async function analyze(manual=false){
     if(busy||get(CONSENT,false)!==true)return;
@@ -114,16 +75,10 @@
     busy=true;draw('正在分析任务…');
     try{
       let out=await call({action:'analyze',...snap});
-      if(out.code==='auth_required'){
-        busy=false;draw('需要先登录才能使用 AI');
-        if(!manual){return}
-        if(!await login())return;
-        busy=true;out=await call({action:'analyze',...snap});
-      }
       if(!out.ok){draw(errorMessage(out));return}
-      result=out.result;generatedAt=out.generatedAt||new Date().toISOString();lastHash=fingerprint;notice='';
+      result=out.result;generatedAt=out.createdAt||out.generatedAt||new Date().toISOString();modelInfo={requestedModel:out.requestedModel,actualModel:out.actualModel,usage:out.usage};lastHash=fingerprint;notice='';
       const previous=get(CACHE,{});
-      previous[date()]={result,generatedAt,fingerprint};
+      previous[date()]={result,generatedAt,fingerprint,modelInfo};
       const keys=Object.keys(previous).sort().slice(-7),recent={};keys.forEach(k=>recent[k]=previous[k]);set(CACHE,recent);
       set(DAY,date());draw();
     }catch{draw('网络不可用，已保留原始任务数据和之前的 AI 建议')}
@@ -132,7 +87,7 @@
   function autoAnalyze(){
     if(get(CONSENT,false)!==true)return;
     const snap=snapshot(),cache=get(CACHE,{})[date()];
-    if(cache?.result){result=cache.result;generatedAt=cache.generatedAt;lastHash=cache.fingerprint;draw();return}
+    if(cache?.result){result=cache.result;generatedAt=cache.generatedAt;lastHash=cache.fingerprint;modelInfo=cache.modelInfo||{};draw();return}
     if(get(DAY,'')===date())return;
     // Only one automatic attempt per day; login is user-initiated and never prompts on page load.
     set(DAY,date());analyze(false);
@@ -144,8 +99,8 @@
     ['home'].forEach(id=>{const root=$(id);if(root)observer.observe(root,{childList:true,subtree:true})});
   }
   function errorMessage(out){
-    return ({busy:'已有 AI 请求正在处理，请稍后重试。',too_large:'消息与任务摘要过长，请缩短对话或开始新对话。',not_configured:'服务端 AI 功能尚未启用，请检查 Preview 配置。',rate_limited:'已达到安全调用上限，请稍后重试。',rate_store_unavailable:'限流数据库连接失败，请检查 Upstash 配置。',provider_auth:'DeepSeek 密钥校验失败，请检查 Preview 的 API Key。',provider_quota:'DeepSeek 额度不足，请检查平台余额。',provider_rate_limited:'DeepSeek 当前请求较多，请稍后重试。',provider_timeout:'DeepSeek 响应超时，请稍后重试。',provider_unavailable:'DeepSeek 调用失败，请检查服务、模型和网络。',invalid_model_output:'模型返回格式异常，请稍后重试。',invalid_payload:'请求内容不符合要求，请缩短消息后重试。',origin:'请求来源校验失败，请从当前 Preview 地址打开。',auth_required:'需要先登录 AI 服务。'})[out.code]||'AI 暂时不可用，原始任务不受影响。';
+    return ({daily_limit:'今天的 DeepSeek 调用次数已达上限，请明天再试。',request_pending:'分析请求仍在处理中，请稍后刷新。',deepseek_not_configured:'阿里云工作室尚未读取到 DeepSeek 服务端密钥。',deepseek_temporarily_disabled:'DeepSeek 当前已暂停。',provider_auth:'阿里云服务端的 DeepSeek 凭据未通过验证。',provider_quota:'DeepSeek 额度不足。',provider_rate_limited:'DeepSeek 当前请求较多，请稍后重试。',provider_timeout:'DeepSeek 响应超时，请稍后重试。',provider_unavailable:'DeepSeek 服务暂不可用。',invalid_model_output:'DeepSeek 返回格式异常，请稍后重试。',invalid_analysis_request:'任务摘要格式不符合要求。',origin:'请求来源校验失败。',auth_required:'请先登录工作台原账号。',studio_access_denied:'当前账号尚未加入工作室授权名单。',account_not_configured:'工作室账号服务未配置。'})[out.code]||'AI 暂时不可用，原始任务不受影响。';
   }
-  window.LambertAI={call,login,snapshot,errorMessage,analyze,hasConsent:()=>get(CONSENT,false)===true,markChanged:()=>draw('任务已新增，正在更新分析建议。')};
+  window.LambertAI={call,snapshot,errorMessage,analyze,hasConsent:()=>get(CONSENT,false)===true,markChanged:()=>draw('任务已新增，正在更新分析建议。')};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
