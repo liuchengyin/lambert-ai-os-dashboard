@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  var keys=['tasks','projects','daily_reviews_v2','reading_workspace_v2','reading_standalone_notes_v1','knowledge_link_library_v1','knowledge_link_personal_v1'];
+  var keys=['tasks','projects','daily_reviews_v2','card_decks','cards','card_reviews','reading_workspace_v2','reading_standalone_notes_v1','knowledge_link_library_v1','knowledge_link_personal_v1'];
   // Installed synchronously before the existing app scripts. A signed-in workspace
   // is activated only after the account page has prepared its isolated cache.
   var active=localStorage.getItem('lambert_active_account_v1');

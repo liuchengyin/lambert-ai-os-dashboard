@@ -8,7 +8,7 @@ const equal = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonica
 export function prepareLocalImport(snapshot) {
   if (!object(snapshot)) throw new TypeError('本地备份格式错误');
   const records = [];
-  for (const kind of ['tasks', 'projects']) {
+  for (const kind of ['tasks', 'projects', 'card_decks', 'cards', 'card_reviews']) {
     const items = snapshot[kind] ?? [];
     if (!Array.isArray(items)) throw new TypeError(`${kind} 必须是数组`);
     const seen = new Set();
