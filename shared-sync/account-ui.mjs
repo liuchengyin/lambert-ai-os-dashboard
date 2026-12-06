@@ -178,7 +178,16 @@ async function mediaContext(){
   // A pinned client prevents an in-flight upload from following an account switch.
   return {userId:owner,client:createClient(config.url,config.publishableKey,{accessToken:async()=>token})};
 }
-window.LambertAccount={open,ready,status,statusDetail,prepareCloudAction,mediaContext};if(entry)entry.onclick=open;
+async function accessContext(){
+  await ready;
+  if(!account||!user)throw Error('请先登录工作台原账号');
+  const owner=user.id,session=await account.session();
+  if(session?.user?.id!==owner||!session.access_token)throw Error('登录已过期，请重新登录');
+  const {data,error}=await account.client.auth.getUser(session.access_token);
+  if(error||data?.user?.id!==owner||user?.id!==owner)throw Error('账号状态已变化，请重新登录');
+  return {userId:owner,accessToken:session.access_token};
+}
+window.LambertAccount={open,ready,status,statusDetail,prepareCloudAction,mediaContext,accessContext};window.dispatchEvent(new Event('lambert-account-api-ready'));if(entry)entry.onclick=open;
 async function start(){
   try{
     try{const response=await fetch(configUrl,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('config_failed');config=await response.json();localStorage.setItem('lambert_public_config_v1',JSON.stringify(config));}

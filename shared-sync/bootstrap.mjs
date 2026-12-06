@@ -73,5 +73,5 @@ try{
   console.error('工作台加载未完成，现有数据仍保留在本机。',error);
 }finally{observer?.disconnect();}
 // Account network requests do not block opening the locally saved workspace.
-import('./account-ui.mjs').catch(()=>{console.warn('账户服务未加载；本地数据仍可使用');});
+import('./account-ui.mjs?v=20261205-studio-auth').catch(()=>{console.warn('账户服务未加载；本地数据仍可使用');});
 window.addEventListener('storage',event=>{if(event.key===ACTIVE_KEY&&event.newValue!==bridge?.active)location.reload();});

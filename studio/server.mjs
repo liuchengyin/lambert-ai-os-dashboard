@@ -6,7 +6,12 @@ import {spawn} from 'node:child_process';
 import {Store} from './store.mjs';
 import {Workspace,allowedName} from './tools.mjs';
 import {Engine} from './engine.mjs';
-import {availability,callModel} from './providers.mjs';
+import {availability,callModel,ProviderError} from './providers.mjs';
+import {CHAT_SYSTEM,chatInput,chatOutput} from '../lib/ai-chat-contract.js';
+import {ANALYSIS_SYSTEM,analysisInput,analysisOutput} from '../lib/ai-analysis-contract.js';
+const short=(value,max)=>typeof value==='string'?value.slice(0,max):'';
+const cleanTask=value=>value&&typeof value==='object'?{id:short(value.id,80),title:short(value.title,140),project:short(value.project,110),status:short(value.status,40),priority:short(value.priority,8),due:short(value.due,24),matrix:short(value.matrix,8)}:null;
+const cleanProject=value=>value&&typeof value==='object'?{name:short(value.name,110),status:short(value.status,40),due:short(value.due,24),standard:short(value.standard,300)}:null;
 export async function authenticate(req,env,fetcher=fetch){
  const origin=env.LAMBERT_PUBLIC_SITE_URL;
  if(!origin||!/^https:\/\//.test(origin))throw Error('site_not_configured');
@@ -17,7 +22,7 @@ export async function authenticate(req,env,fetcher=fetch){
  if(!r.ok)throw Error('auth_required');const u=await r.json();
  if(!u.id||!String(env.STUDIO_ALLOWED_USER_IDS||'').split(',').map(x=>x.trim()).includes(u.id))throw Error('studio_access_denied');return u.id;
 }
-export function createServer(store,engine,{env=process.env,auth=authenticate,policy=[],chatCall=callModel}={}){
+export function createServer(store,engine,{env=process.env,auth=authenticate,policy=[],chatCall=callModel,modelCall=chatCall}={}){
  return http.createServer(async(req,res)=>{
   res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');
   const reply=(code,obj)=>{res.writeHead(code);res.end(JSON.stringify(obj));};
@@ -25,8 +30,13 @@ export function createServer(store,engine,{env=process.env,auth=authenticate,pol
    const owner=await auth(req,env);const url=new URL(req.url,'http://localhost');
    if(req.method==='GET'){
     if(url.pathname==='/api/studio/status')return reply(200,{providers:availability(env),disabled:Object.keys(availability(env)).filter(p=>!store.enabled(p)),reservedProviders:['gpt','kimi'],allowedFiles:policy,tests:Object.keys(engine.workspace.tests)});
-    if(url.pathname==='/api/studio/chat')return reply(200,{messages:store.chat(owner)});
     if(url.pathname==='/api/studio/tasks')return reply(200,{tasks:store.list(owner)});
+    if(url.pathname==='/api/studio/chat'){
+     store.importLegacyChat(owner);
+     const conversations=store.listChats(owner),requested=url.searchParams.get('conversationId'),conversationId=requested||conversations[0]?.conversationId||null;
+     if(conversationId&&!store.chatConversation(owner,conversationId))return reply(404,{error:'conversation_not_found'});
+     return reply(200,{conversations,conversationId,messages:conversationId?store.chatMessages(owner,conversationId,100):[]});
+    }
     const id=url.pathname.split('/')[4],t=store.get(id);if(!t||t.owner!==owner)return reply(404,{error:'not_found'});
     return reply(200,{task:t,events:store.events(id)});
    }
@@ -34,13 +44,71 @@ export function createServer(store,engine,{env=process.env,auth=authenticate,pol
    let data='';for await(const c of req){data+=c;if(Buffer.byteLength(data)>20000)return reply(413,{error:'body_too_large'});}
    const b=JSON.parse(data||'{}');
    if(url.pathname==='/api/studio/chat'){
-    if(typeof b.message!=='string'||!b.message.trim()||b.message.length>2000)return reply(400,{error:'invalid_message'});
-    if(store.chat(owner,200).length>=200)return reply(409,{error:'conversation_limit'});
-    const previous=store.chat(owner,20),message=b.message.trim();store.addChat(owner,'user',message);
-    const system='你是 Lambert 工作台的产品评审助手。用简体中文回答，优先给出具体依据、风险和可执行建议；只回答产品评审问题，不声称执行工具或修改代码。';
-    const messages=[{role:'system',content:system},...previous.map(x=>({role:x.role,content:x.content})),{role:'user',content:message}];
-    try{const result=await chatCall('deepseek',messages,{env,maxTokens:1200});store.addChat(owner,'assistant',result.content,result.actualModel,result.usage);return reply(200,{message:{role:'assistant',content:result.content,model:result.actualModel??'未知',usage:result.usage??null}});}
-    catch(e){return reply(502,{error:e.code||'provider_failed'});}
+    // Keep the original simple-chat client working during the frontend rollout.
+    if(typeof b.requestId!=='string'&&typeof b.message==='string'){
+     if(!b.message.trim()||b.message.length>2000)return reply(400,{error:'invalid_message'});
+     if(store.chat(owner,200).length>=200)return reply(409,{error:'conversation_limit'});
+     const previous=store.chat(owner,20),message=b.message.trim();store.addChat(owner,'user',message);
+     const prompt='你是 Lambert 工作台的产品评审助手。用简体中文回答，优先给出具体依据、风险和可执行建议；只回答用户问题，不声称执行工具或修改代码。';
+     try{const result=await chatCall('deepseek',[{role:'system',content:prompt},...previous.map(x=>({role:x.role,content:x.content})),{role:'user',content:message}],{env,maxTokens:1200});store.addChat(owner,'assistant',result.content,result.actualModel,result.usage);return reply(200,{message:{role:'assistant',content:result.content,model:result.actualModel??'未知',usage:result.usage??null}});}
+     catch(e){return reply(502,{error:e.code||'provider_failed'});}
+    }
+    if(b.action==='draft_status'){
+     if(typeof b.requestId!=='string'||!/^[0-9a-f-]{36}$/i.test(b.requestId)||!['committed','cancelled'].includes(b.status))return reply(400,{error:'invalid_draft_status'});
+     return store.resolveChatDraft(owner,b.requestId,b.status)?reply(200,{ok:true}):reply(404,{error:'draft_not_pending'});
+    }
+    const input=chatInput({...b,history:[]});
+    const requestId=typeof b.requestId==='string'&&/^[0-9a-f-]{36}$/i.test(b.requestId)?b.requestId:'';
+    if(b.conversationId!==undefined&&b.conversationId!==null&&(typeof b.conversationId!=='string'||!/^[0-9a-f-]{36}$/i.test(b.conversationId)))return reply(400,{error:'invalid_conversation'});
+    const conversationId=typeof b.conversationId==='string'&&/^[0-9a-f-]{36}$/i.test(b.conversationId)?b.conversationId:null;
+    if(!input||!requestId||!Array.isArray(b.tasks)||b.tasks.length>30||!Array.isArray(b.projects)||b.projects.length>15||!Array.isArray(b.top3Ids)||b.top3Ids.length>3||b.top3Ids.some(x=>typeof x!=='string'))return reply(400,{error:'invalid_chat_request'});
+    if(!availability(env).deepseek.configured)return reply(503,{error:'deepseek_not_configured'});
+    if(!store.enabled('deepseek'))return reply(503,{error:'deepseek_temporarily_disabled'});
+    const day=new Date().toISOString().slice(0,10),limitStart=day+'T00:00:00.000Z';
+    const reservation=store.reserveChat(owner,conversationId,requestId,input.message);
+    if(reservation.state==='complete')return reply(200,{ok:true,conversationId:reservation.conversationId,requestId,result:reservation.turn.result,requestedModel:reservation.turn.requestedModel,actualModel:reservation.turn.actualModel,usage:reservation.turn.usage,generatedAt:reservation.turn.createdAt,replayed:true});
+    if(reservation.state==='pending')return reply(409,{error:'request_pending'});
+    if(store.chatUsageSince(owner,limitStart)>15){store.failChat(owner,requestId,'daily_limit');return reply(429,{error:'daily_limit'});}
+    const previous=store.chatMessages(owner,reservation.conversationId,3).flatMap(x=>[{role:'user',content:x.user},{role:'assistant',content:x.assistant}]).slice(-6);
+    const tasks=b.tasks.map(cleanTask).filter(Boolean),projects=b.projects.map(cleanProject).filter(Boolean);
+    const chatPayload={...input,tasks,projects,top3Ids:b.top3Ids.filter(id=>tasks.some(t=>t.id===id))};
+    const messages=[{role:'system',content:CHAT_SYSTEM},...previous,{role:'user',content:JSON.stringify(chatPayload)}];
+    try{
+     const model=await modelCall('deepseek',messages,{env});let raw;
+     try{raw=JSON.parse(model.content.replace(/^```(?:json)?\s*|\s*```$/g,''));}catch{store.failChat(owner,requestId,'invalid_model_output');return reply(502,{error:'invalid_model_output'});}
+     const result=chatOutput(raw,projects);if(!result){store.failChat(owner,requestId,'invalid_model_output');return reply(502,{error:'invalid_model_output'});}
+     const turn=store.completeChat(owner,requestId,{assistant:result.reply,result,requestedModel:model.requestedModel,actualModel:model.actualModel,usage:model.usage});
+     return reply(200,{ok:true,conversationId:reservation.conversationId,requestId,result,requestedModel:turn.requestedModel,actualModel:turn.actualModel,usage:turn.usage,generatedAt:turn.createdAt});
+    }catch(e){
+     const code=e instanceof ProviderError?e.code:'service';store.failChat(owner,requestId,code);
+     const mapping={not_configured:[503,'deepseek_not_configured'],authentication:[502,'provider_auth'],quota:[502,'provider_quota'],rate_limit:[429,'provider_rate_limited'],timeout:[504,'provider_timeout'],connection:[503,'provider_unavailable'],service:[502,'provider_unavailable'],invalid_response:[502,'provider_unavailable'],incomplete_response:[502,'provider_unavailable']};
+     const [status,error]=mapping[code]||[502,'provider_unavailable'];return reply(status,{error});
+    }
+   }
+   if(url.pathname==='/api/studio/analyze'){
+    const input=analysisInput(b),requestId=typeof b.requestId==='string'&&/^[0-9a-f-]{36}$/i.test(b.requestId)?b.requestId:'';
+    if(!input||!requestId)return reply(400,{ok:false,error:'invalid_analysis_request'});
+    if(!availability(env).deepseek.configured)return reply(503,{ok:false,error:'deepseek_not_configured'});
+    if(!store.enabled('deepseek'))return reply(503,{ok:false,error:'deepseek_temporarily_disabled'});
+    const reservation=store.reserveAnalysis(owner,requestId);
+    if(reservation.state==='conflict')return reply(404,{ok:false,error:'request_not_found'});
+    if(reservation.state==='complete')return reply(200,{ok:true,requestId,...reservation.call,replayed:true});
+    if(reservation.state==='pending')return reply(409,{ok:false,error:'request_pending'});
+    const limitStart=new Date().toISOString().slice(0,10)+'T00:00:00.000Z';
+    if(store.chatUsageSince(owner,limitStart)>15){store.failAnalysis(owner,requestId,'daily_limit');return reply(429,{ok:false,error:'daily_limit'});}
+    if(!input.tasks.length){const result={summary:'当前没有待分析的任务。',focus:[],alerts:[],observations:[]};const call=store.completeAnalysis(owner,requestId,{result});return reply(200,{ok:true,requestId,...call});}
+    const messages=[{role:'system',content:ANALYSIS_SYSTEM},{role:'user',content:JSON.stringify(input)}];
+    try{
+     const model=await modelCall('deepseek',messages,{env});let raw;
+     try{raw=JSON.parse(model.content.replace(/^```(?:json)?\s*|\s*```$/g,''));}catch{store.failAnalysis(owner,requestId,'invalid_model_output');return reply(502,{ok:false,error:'invalid_model_output'});}
+     const result=analysisOutput(raw,input.tasks);if(!result){store.failAnalysis(owner,requestId,'invalid_model_output');return reply(502,{ok:false,error:'invalid_model_output'});}
+     const call=store.completeAnalysis(owner,requestId,{result,requestedModel:model.requestedModel,actualModel:model.actualModel,usage:model.usage});
+     return reply(200,{ok:true,...call});
+    }catch(e){
+     const code=e instanceof ProviderError?e.code:'service';store.failAnalysis(owner,requestId,code);
+     const mapping={not_configured:[503,'deepseek_not_configured'],authentication:[502,'provider_auth'],quota:[502,'provider_quota'],rate_limit:[429,'provider_rate_limited'],timeout:[504,'provider_timeout'],connection:[503,'provider_unavailable'],service:[502,'provider_unavailable'],invalid_response:[502,'provider_unavailable'],incomplete_response:[502,'provider_unavailable']};
+     const [status,error]=mapping[code]||[502,'provider_unavailable'];return reply(status,{ok:false,error});
+    }
    }
    if(url.pathname==='/api/studio/tasks'){
     if(store.list(owner).length>=100)return reply(409,{error:'task_limit'});

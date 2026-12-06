@@ -18,6 +18,7 @@ test('DeepSeek chat keeps owner context, model usage, and messages after reload'
   await send('针对刚才的第一个风险，给一个可执行验证方法');
   assert.ok(seen[1].some(m=>m.content==='评审这个产品方案'));
   assert.ok(seen[1].some(m=>m.content==='产品风险如下。'));
+  const migrated=await fetch(base+'/api/studio/chat');const migratedBody=await migrated.json();assert.equal(migratedBody.messages.length,2);assert.equal(migratedBody.messages[0].user,'评审这个产品方案');assert.equal(migratedBody.messages[0].actualModel,'deepseek-flash');assert.deepEqual(migratedBody.messages[0].usage,{input:11,output:7});
   await new Promise(r=>server.close(r));store.close();store=new Store(file);
   const recovered=store.chat('user-a');assert.equal(recovered.length,4);assert.equal(recovered[0].content,'评审这个产品方案');assert.equal(recovered[3].content,'产品风险如下。');assert.equal(store.chat('user-b').length,0);
  }finally{try{server.close();}catch{}try{store.close();}catch{}await rm(dir,{recursive:true,force:true});}
