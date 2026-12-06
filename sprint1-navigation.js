@@ -6,11 +6,11 @@
   nav.id='s1PrimaryNav';
   const groups=[
     {id:'work',title:'执行区',pages:['home','projects','tasks','review']},
-    {id:'growth',title:'成长区',pages:['writing','reading','english']},
+    {id:'growth',title:'成长区',pages:['writing','reading','english','memory-cards']},
     {id:'tools',title:'工具区',pages:['knowledge','logistics','master','settings','ai-studio']}
   ];
-  const names={home:'今日总览',projects:'项目看板',tasks:'任务中心',review:'每日复盘',writing:'每日记录',reading:'每日阅读',english:'英语学习',knowledge:'常用链接',logistics:'物流Draw',master:'画Master',settings:'设置','ai-studio':'AI 接班工作室'};
-  const icons={home:'⌂',projects:'▦',tasks:'☑',review:'◷',writing:'✎',reading:'▤',english:'◎',knowledge:'↗',logistics:'◇',master:'▧',settings:'⚙','ai-studio':'✦'};
+  const names={home:'今日总览',projects:'项目看板',tasks:'任务中心',review:'每日复盘',writing:'每日记录',reading:'每日阅读',english:'英语学习','memory-cards':'记忆卡片',knowledge:'常用链接',logistics:'物流Draw',master:'画Master',settings:'设置','ai-studio':'AI 接班工作室'};
+  const icons={home:'⌂',projects:'▦',tasks:'☑',review:'◷',writing:'✎',reading:'▤',english:'◎','memory-cards':'▣',knowledge:'↗',logistics:'◇',master:'▧',settings:'⚙','ai-studio':'✦'};
   const stored=(()=>{try{return JSON.parse((window.LambertPrivateStorage||localStorage).getItem('s1_nav_groups_v1'))||{}}catch{return {}}})();
   // Desktop compact rail: persist only presentation state, never alter module data.
   const COLLAPSE_KEY='s1_sidebar_collapsed_v1';
@@ -86,7 +86,7 @@
 
 // GLM Flash navigation draft, corrected to use the existing view router and URL.
 (function(){
-  const original=window.openView,allowed=new Set(['home','projects','tasks','review','writing','reading','english','knowledge','logistics','master','ai-studio']);
+  const original=window.openView,allowed=new Set(['home','projects','tasks','review','writing','reading','english','memory-cards','knowledge','logistics','master','ai-studio']);
   if(typeof original!=='function')return;
   const KEY='s1_last_view_v1';
   const read=()=>{try{return (window.LambertPrivateStorage||localStorage).getItem(KEY)}catch{return null}};

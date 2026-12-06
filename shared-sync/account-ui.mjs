@@ -20,7 +20,7 @@ let leaving=false;function leaveWorkspace(){if(leaving)return;leaving=true;local
 let resolveReady;const ready=new Promise(r=>{resolveReady=r;});
 function tell(text){if(message)message.textContent=text;}
 function enforceWorkspaceUser(){const active=localStorage.getItem(ACTIVE_KEY);if(active&&user&&active!==user.id){leaveWorkspace();return false;}return true;}
-function readGuest(){const snapshot={};for(const key of DATA_KEYS){const raw=localStorage.getItem(key);if(raw!==null)snapshot[key]=JSON.parse(raw);else if(['tasks','projects','daily_reviews_v2'].includes(key))snapshot[key]=key==='daily_reviews_v2'?{}:[];}return snapshot;}
+function readGuest(){const snapshot={};for(const key of DATA_KEYS){const raw=localStorage.getItem(key);if(raw!==null)snapshot[key]=JSON.parse(raw);else if(['tasks','projects','daily_reviews_v2','card_decks','cards','card_reviews'].includes(key))snapshot[key]=key==='daily_reviews_v2'?{}:[];}return snapshot;}
 function backup(){const text=JSON.stringify(createWorkspaceBackup(localStorage,journal),null,2);const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));const a=node('a');a.href=url;a.download='Lambert-workspace-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 
 let savePhase='',saveFailure=null,focusedConflict=null;
@@ -178,10 +178,19 @@ async function mediaContext(){
   // A pinned client prevents an in-flight upload from following an account switch.
   return {userId:owner,client:createClient(config.url,config.publishableKey,{accessToken:async()=>token})};
 }
-window.LambertAccount={open,ready,status,statusDetail,prepareCloudAction,mediaContext};if(entry)entry.onclick=open;
+async function accessContext(){
+  await ready;
+  if(!account||!user)throw Error('请先登录工作台原账号');
+  const owner=user.id,session=await account.session();
+  if(session?.user?.id!==owner||!session.access_token)throw Error('登录已过期，请重新登录');
+  const {data,error}=await account.client.auth.getUser(session.access_token);
+  if(error||data?.user?.id!==owner||user?.id!==owner)throw Error('账号状态已变化，请重新登录');
+  return {userId:owner,accessToken:session.access_token};
+}
+window.LambertAccount={open,ready,status,statusDetail,prepareCloudAction,mediaContext,accessContext};window.dispatchEvent(new Event('lambert-account-api-ready'));if(entry)entry.onclick=open;
 async function start(){
   try{
-    try{const response=await fetch(configUrl,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('config_failed');config=await response.json();localStorage.setItem('lambert_public_config_v1',JSON.stringify(config));}
+    try{const response=await fetch(configUrl,{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('config_failed');config=await response.json();localStorage.setItem('lambert_public_config_v1',JSON.stringify(config));}
     catch{config=JSON.parse(localStorage.getItem('lambert_public_config_v1')||'{"configured":false}');}
     if(config.configured){if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.url)||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.publishableKey)||!/^https:\/\/[^/?#]+$/.test(config.siteUrl))throw Error('invalid_public_config');
       account=createAccount(createClient(config.url,config.publishableKey,{auth:{storageKey:SESSION_KEY+':'+new URL(config.url).host,persistSession:true,autoRefreshToken:true,detectSessionInUrl:accountPage,flowType:'implicit'}}),{redirectTo:config.siteUrl+'/account.html',registrationClient:createClient(config.url,config.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'lambert_registration_memory'}})});

@@ -1,6 +1,6 @@
 import {prepareLocalImport} from './import-plan.mjs';
 import {DOCUMENT_KEYS} from './document-keys.mjs';
-export const DATA_KEYS=['tasks','projects','daily_reviews_v2',...DOCUMENT_KEYS];
+export const DATA_KEYS=['tasks','projects','daily_reviews_v2','card_decks','cards','card_reviews',...DOCUMENT_KEYS];
 export const ACTIVE_KEY='lambert_active_account_v1';
 export const kindFor=k=>DOCUMENT_KEYS.includes(k)?'documents':k==='daily_reviews_v2'?'reviews':k;
 const keyFor=(kind,id)=>JSON.stringify([kind,id]);
