@@ -31,8 +31,8 @@ function statusDetail(){
   if(info.conflicts)return {phase:'conflict',text:'有 '+info.conflicts+' 条同步冲突 · 点击处理',conflict:true};
   if(!navigator.onLine)return {phase:'offline',text:info.active?'离线 · 本机已保存 · 联网后同步':'离线 · 本机已保存 · 本地模式'};
   if(!info.active)return {phase:'local',text:user?'本机已保存 · 尚未启用同步':'本机已保存 · 本地模式'};
+  if(syncError)return {phase:'error',text:info.pending?'同步未完成 · 本机已保存 · 待上传 '+info.pending+' 条 · 点击重试':'同步未完成 · 本机数据已保留 · 点击重试'};
   if(info.pending)return {phase:'pending',text:'本机已保存 · 待上传 '+info.pending+' 条'};
-  if(syncError)return {phase:'error',text:syncError};
   if(inFlight)return {phase:'syncing',text:'本机已保存 · 正在同步…'};
   return lastSync?{phase:'synced',text:'已同步 · '+lastSync}:{phase:'waiting',text:'本机已保存 · 等待同步'};
 }
@@ -187,7 +187,8 @@ async function accessContext(){
   if(error||data?.user?.id!==owner||user?.id!==owner)throw Error('账号状态已变化，请重新登录');
   return {userId:owner,accessToken:session.access_token};
 }
-window.LambertAccount={open,ready,status,statusDetail,prepareCloudAction,mediaContext,accessContext};window.dispatchEvent(new Event('lambert-account-api-ready'));if(entry)entry.onclick=open;
+async function syncNow(){await flush();return statusDetail();}
+window.LambertAccount={open,ready,status,statusDetail,prepareCloudAction,mediaContext,accessContext,syncNow};window.dispatchEvent(new Event('lambert-account-api-ready'));if(entry)entry.onclick=open;
 async function start(){
   try{
     try{const response=await fetch(configUrl,{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('config_failed');config=await response.json();localStorage.setItem('lambert_public_config_v1',JSON.stringify(config));}
