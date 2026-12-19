@@ -34,5 +34,11 @@
 4. ~~验证正常加载和云端 JSON 加载失败两种情况~~（已完成，两种场景均通过）。
 5. 待办：若后续鸿图源数据新增角色/菜单，需先更新 role-menu-data.json 再重新生成内置快照，不能复用旧包；ID 对照见 docs/huge-role-id-map.json。
 
+## 任务：App 盘点与完整流程打通（进行中）
+- 执行者：WorkBuddy。盘点阶段已完成，见 [app-inventory-20261219.md](handover/app-inventory-20261219.md)。
+- 三模块：任务 / 卡片记忆 / 听力（PROJECT-INVENTORY 的 App 改造三个重点）。
+- 关键结论：卡片记忆仅网页版（`codex/memory-study-ui-20261208` @ 4197014），未进 Android/mobile；数据存 Supabase；App 静态托管为 vercel/androidplatform，非阿里云。
+- 待办：打通登录→导入卡片→学习复习→云端保存→网页看进度；验收旧数据保留/断网恢复/重复同步去重；让 download.html 指向本次版本。
+
 ## 后续任务记录模板
 任务目标 / 执行者 / 分支与提交 / 当前步骤（进行中或完成） / 修改文件 / 实际测试 / 部署状态 / 阻塞 / 下一步。
