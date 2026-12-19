@@ -40,5 +40,14 @@
 - 关键结论：卡片记忆仅网页版（`codex/memory-study-ui-20261208` @ 4197014），未进 Android/mobile；数据存 Supabase；App 静态托管为 vercel/androidplatform，非阿里云。
 - 待办：打通登录→导入卡片→学习复习→云端保存→网页看进度；验收旧数据保留/断网恢复/重复同步去重；让 download.html 指向本次版本。
 
+## 任务：书籍学习卡册（《写给数据产品经理新人的工作笔记》第3章）
+- 执行者：WorkBuddy。状态：**本地实现与自动化测试完成，已提交待推送/PR；未合并、未部署**。
+- 详见 [book-cards-20261219.md](handover/book-cards-20261219.md)。
+- 分支：`feat/web-book-cards-20261219`（worktree `lambert-books-worktree`，基于 `codex/memory-study-ui-20261208` @ `4197014`，合入 `origin/main` @ `80a4347` 的 `59dec90`）；功能提交 `9cd2d8f`。
+- 范围：`memory-cards-core.mjs`、`memory-cards-ui.mjs`、`memory-cards.css`、`shared-sync/account-ui.mjs`、`index.html`、`memory-cards.js`、`book-cards/data-pm-notes-ch03.json`、`tests/book-cards*.mjs`。未改动 `mobile/`、`android/`、任务/复盘/听力与数据库迁移；未清空旧数据。
+- 卡片：第 3 章 15 张（理解卡 6、判断卡 5、实践卡 4），书中观点与自编案例分开标注；支持 v2 书籍卡册预览/校验/按 ID 去重（跳过或更新保留笔记、作答、复习记录）、四档评分/撤销/错题强化、实践卡作答与手动完成、刷新恢复、导出与备份。
+- 实际测试：Node 测试 10/10、`npm run check` 8/8；`node tests/book-cards-browser.mjs` 21 步 PASS（本地 dev-server + 系统 Chrome；云端为拦截模拟 Supabase REST，不是真实账号）。
+- 未完成/下一步：①推送分支并开 PR（目标功能分支 `codex/memory-study-ui-20261208`），等待审查；②Android `mobile/` 尚无卡片模块，需接入并打包 APK 才能满足 App 内同账号使用，当前跨端一致性仅在 1440 桌面 + 390 手机视口的浏览器上下文经模拟云验证；③真实 Supabase 账号、真机、线上验收未做；④其余章节待逐步扩充与人工校对；⑤生产发布等用户明确指令，线上当前仍为 `20261208-study1`。
+
 ## 后续任务记录模板
 任务目标 / 执行者 / 分支与提交 / 当前步骤（进行中或完成） / 修改文件 / 实际测试 / 部署状态 / 阻塞 / 下一步。
