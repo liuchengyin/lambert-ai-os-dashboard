@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "mappings": [
+    {
+      "system": "鸿图",
+      "id": "CSV-633",
+      "sourceSystem": "huge",
+      "sourceRoleId": "d0157efcd1594884aac9a9e7ff0fb535",
+      "name": "au应履约报表"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-634",
+      "sourceSystem": "huge",
+      "sourceRoleId": "0a582437935d485386ac6f3fb0d2dd8b",
+      "name": "pdd退件"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-635",
+      "sourceSystem": "huge",
+      "sourceRoleId": "d38a779649384b8ca6a188b71573bb24",
+      "name": "shein退件监控"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-636",
+      "sourceSystem": "huge",
+      "sourceRoleId": "30d5033534c644fca41695edd9cda501",
+      "name": "代收货款查询"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-637",
+      "sourceSystem": "huge",
+      "sourceRoleId": "5414a77351734ec78055e5b890fce7b7",
+      "name": "全权限角色"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-638",
+      "sourceSystem": "huge",
+      "sourceRoleId": "c451720e98c7474681f972d00d8ea700",
+      "name": "关务专用"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-639",
+      "sourceSystem": "huge",
+      "sourceRoleId": "5335c60aaff24e3490237a67a5e2fdc5",
+      "name": "到仓超期监控"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-640",
+      "sourceSystem": "huge",
+      "sourceRoleId": "b9fad8c9c4da41d9a6127924031a1304",
+      "name": "办公室"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-641",
+      "sourceSystem": "huge",
+      "sourceRoleId": "9979bbac622c451fbb2e6fe27b015762",
+      "name": "台湾专用权限"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-642",
+      "sourceSystem": "huge",
+      "sourceRoleId": "d5608e55783a4a289c6c9ac50e3a0741",
+      "name": "台湾操作报表权限"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-643",
+      "sourceSystem": "huge",
+      "sourceRoleId": "4fc9ef55ba9f4a2bb9c87ce8012beea7",
+      "name": "品名信息查询"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-644",
+      "sourceSystem": "huge",
+      "sourceRoleId": "f85d0845a97848c9a81f4e4d59e3f88c",
+      "name": "客户遗失报表"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-645",
+      "sourceSystem": "huge",
+      "sourceRoleId": "6efdf7b6c67a4132a066af955feb14f7",
+      "name": "客服"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-646",
+      "sourceSystem": "huge",
+      "sourceRoleId": "cde6d7689abb4a8b9208fae3bb08bd33",
+      "name": "拆包收入"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-647",
+      "sourceSystem": "huge",
+      "sourceRoleId": "b331431aa54149fbb919adb15bb2e761",
+      "name": "操作效能"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-648",
+      "sourceSystem": "huge",
+      "sourceRoleId": "64cf99196813477a9cf9471b51d68a0f",
+      "name": "收件人信息查询"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-649",
+      "sourceSystem": "huge",
+      "sourceRoleId": "fe31b4cac28a4c9fa5b1104d448a19c3",
+      "name": "格口明细"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-650",
+      "sourceSystem": "huge",
+      "sourceRoleId": "a7559df041f345ea9680220e0d3ffba2",
+      "name": "短信发送查询"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-651",
+      "sourceSystem": "huge",
+      "sourceRoleId": "d3f81d9a94904fdb9f583c836105e1b1",
+      "name": "网点监控"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-652",
+      "sourceSystem": "huge",
+      "sourceRoleId": "ecc7ab79776741b98d447484e4b848ac",
+      "name": "网点计费失败监控"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-653",
+      "sourceSystem": "huge",
+      "sourceRoleId": "0fe42112a3a7404c871d4ebf9469fe39",
+      "name": "计费失败监控报表"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-654",
+      "sourceSystem": "huge",
+      "sourceRoleId": "24796ca8afad4f3c8397d15dd80aa132",
+      "name": "进口件国内中心数据查询"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-655",
+      "sourceSystem": "huge",
+      "sourceRoleId": "91d43bf8f2544d118715b10508131393",
+      "name": "进口件提货"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-656",
+      "sourceSystem": "huge",
+      "sourceRoleId": "fa20e4fc2d5542189018c53045332081",
+      "name": "邮件监控报表"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-657",
+      "sourceSystem": "huge",
+      "sourceRoleId": "eb7f6eb1c59640a8b1f29be42368246e",
+      "name": "集运仓角色"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-658",
+      "sourceSystem": "huge",
+      "sourceRoleId": "6d39397cff1143da8f369abf1c0c000d",
+      "name": "面单打印无订单"
+    },
+    {
+      "system": "鸿图",
+      "id": "CSV-659",
+      "sourceSystem": "huge",
+      "sourceRoleId": "0251e8f8bcb745ddbd44f1bd44b817a3",
+      "name": "预委任报表"
+    }
+  ]
+}
