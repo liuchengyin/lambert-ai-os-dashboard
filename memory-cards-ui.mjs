@@ -1,4 +1,4 @@
-import {CARD_FORMAT_VERSION,BOOK_TYPES,LEGACY_CARD_TYPE,RATINGS,uuid,effectiveEvents,scheduleFor,intervals,queueFor,statsFor,wrongCards,deckProgress,chapterSummary,practiceOf,isPractice,cardTypeLabel,validateCard,validateBookCard,parseCsv,importPreview,normalizeImportDoc,planBookImport,exportBookDocument,cardsToCsv} from './memory-cards-core.mjs';
+import {CARD_FORMAT_VERSION,BOOK_TYPES,LEGACY_CARD_TYPE,RATINGS,uuid,effectiveEvents,scheduleFor,intervals,queueFor,statsFor,wrongCards,deckProgress,chapterSummary,practiceOf,isPractice,isQuizCard,cardTypeLabel,validateCard,validateBookCard,parseCsv,importPreview,normalizeImportDoc,planBookImport,exportBookDocument,cardsToCsv} from './memory-cards-core.mjs';
 
 const make=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
 const action=(text,fn,cls='')=>{const el=make('button',text,cls);el.type='button';el.onclick=fn;return el;};
@@ -11,6 +11,10 @@ const safeName=value=>String(value||'cards').replace(/[\\/:*?"<>|]/g,'_');
 const placeholder='英语、SQL、履约知识、国际物流关务、系统知识、面试准备';
 const chapterKey=card=>String(card?.chapter||'').trim()||'未分章';
 const SAMPLE_DECK_URL=new URL('book-cards/data-pm-notes-ch03.json',import.meta.url).href;
+const HTTP_DECK_URL=new URL('book-cards/data-sys-knowledge-http.json',import.meta.url).href;
+const STATUS_TOPIC='HTTP 状态码';
+const STATUS_BOUNDARY='状态码只能提供排查方向，不能据此直接断定唯一故障原因。';
+const ANSWER_LABELS='标准名称|通俗解释|业务场景|排查方向|边界提醒|正确答案|解析';
 
 function appendInline(container,text){
   const chunks=String(text??'').split(/(`[^`\n]+`)/g);
@@ -36,14 +40,49 @@ function appendRich(container,text){
     }else appendInline(container,part);
   });
 }
+function appendQuestionContent(container,c){
+  if(c?.code){
+    const lines=String(c.front??'').split('\n');
+    const head=(lines.shift()||'').trim()||('HTTP '+c.code);
+    const ask=lines.join('\n').trim();
+    const box=make('div',undefined,'mc-code-front');
+    box.append(make('span',head,'mc-code-big'));
+    if(ask)box.append(make('p',ask,'mc-code-ask'));
+    container.append(box);return;
+  }
+  appendRich(container,c?.front);
+}
+function appendAnswerContent(container,text){
+  const lines=String(text??'').split('\n').map(line=>line.trim()).filter(Boolean);
+  const rows=[];
+  for(const line of lines){
+    const match=new RegExp('^('+ANSWER_LABELS+')[：:]\\s*(.*)$').exec(line);
+    if(match)rows.push({label:match[1],text:match[2]});
+    else if(rows.length)rows[rows.length-1].text+=(rows[rows.length-1].text?' ':'')+line;
+    else rows.push({label:'',text:line});
+  }
+  if(rows.length>=2&&rows.some(row=>row.label)){
+    container.classList.add('mc-answer-structured');
+    const list=make('div',undefined,'mc-answer-rows');
+    for(const row of rows){
+      const item=make('div',undefined,'mc-answer-row'+(row.label?'':' mc-answer-plain'));
+      if(row.label){item.dataset.label=row.label;item.append(make('span',row.label,'mc-answer-key'));}
+      const val=make('div',undefined,'mc-answer-val');appendRich(val,row.text);
+      item.append(val);list.append(item);
+    }
+    container.append(list);return;
+  }
+  appendRich(container,text);
+}
+const isStatusCard=card=>(card?.tags||[]).includes(STATUS_TOPIC)||String(card?.chapter||'').includes(STATUS_TOPIC);
 
 export function mountMemoryCards(root){
   let page='shelf',selected='',previewId='',editId=null,formKind='card';
   let answer=false,locked=false,notice='',importing=false,last=null,current=null;
   let preview=null,previewStrategy='skip';
   let search='',filterChapter='',filterType='',filterTag='';
-  let studyMode='queue',studyChapter='',studyStartedAt=null,hardQueue=[],practiceId='',practiceSaveTimer=null;
-  let studyChrome=null;
+  let studyMode='queue',studyChapter='',studyStartedAt=null,hardQueue=[],practiceId='',practiceSaveTimer=null,quizPick=null;
+  let studyChrome=null,suspended=false;
   const resumeKey=()=>`memory_study_resume_v2:${window.LambertData?.active||'guest'}`;
 
   function saveStudySession(){try{sessionStorage.setItem(resumeKey(),JSON.stringify({deckId:selected,startedAt:studyStartedAt,mode:studyMode,chapter:studyChapter,hardQueue:[...hardQueue],practiceId,currentId:current?.id||practiceId||''}))}catch{}}
@@ -118,7 +157,7 @@ export function mountMemoryCards(root){
   function startStudy(deckId,chapter='',mode='queue'){
     flushPracticeAnswer();
     const state=data();
-    selected=deckId;studyChapter=chapter||'';studyMode=mode==='hard'?'hard':'queue';answer=false;current=null;last=null;practiceId='';studyStartedAt=stamp();
+    selected=deckId;studyChapter=chapter||'';studyMode=mode==='hard'?'hard':'queue';answer=false;current=null;last=null;practiceId='';quizPick=null;studyStartedAt=stamp();
     if(studyMode==='hard'){
       const scope=state.cards.filter(c=>c.deckId===selected&&!isPractice(c)&&(!studyChapter||chapterKey(c)===studyChapter));
       hardQueue=wrongCards(scope,state.events).map(item=>item.card.id);
@@ -129,13 +168,13 @@ export function mountMemoryCards(root){
     clearTimeout(practiceSaveTimer);practiceSaveTimer=null;
     const state=data();const card=state.cards.find(c=>c.id===cardId&&c.deckId===deckId);
     if(!card||!isPractice(card)){notice='实践卡不存在或已被修改';render();return;}
-    selected=deckId;studyMode='practice';practiceId=cardId;studyChapter='';hardQueue=[];answer=false;current=card;studyStartedAt=stamp();last=null;
+    selected=deckId;studyMode='practice';practiceId=cardId;studyChapter='';hardQueue=[];answer=false;quizPick=null;current=card;studyStartedAt=stamp();last=null;
     page='study';notice='';saveStudySession();render();window.scrollTo(0,0);
   }
   function leaveStudy(){
     flushPracticeAnswer();
     clearStudySession();
-    last=null;current=null;answer=false;practiceId='';studyMode='queue';studyChapter='';hardQueue=[];notice='';
+    last=null;current=null;answer=false;quizPick=null;practiceId='';studyMode='queue';studyChapter='';hardQueue=[];notice='';
     page='deck';render();
   }
 
@@ -144,12 +183,12 @@ export function mountMemoryCards(root){
     const s=statsFor(cards,events);
     const top=make('div',undefined,'mc-toolbar');
     top.append(make('strong','今日待复习 '+s.due+' 张'));
-    top.append(action('创建卡组',()=>{formKind='deck';editId=null;page='form';notice='';render();}),action('学习记录',()=>{page='stats';notice='';render();}),action('导入卡册',()=>{page='import';preview=null;previewStrategy='skip';notice='';render();}),action('一键导入示例卡册',importSampleDeck,'mc-import-sample'));
+    top.append(action('创建卡组',()=>{formKind='deck';editId=null;page='form';notice='';render();}),action('学习记录',()=>{page='stats';notice='';render();}),action('导入卡册',()=>{page='import';preview=null;previewStrategy='skip';notice='';render();}),action('导入 HTTP 状态码专题',importHttpDeck,'mc-import-http mc-import-deck-button'),action('一键导入示例卡册',importSampleDeck,'mc-import-sample mc-import-deck-button'));
     wrap.append(top);
     if(!decks.length){
       const empty=make('div',undefined,'mc-empty');
-      empty.append(make('p','还没有卡组。可以一键导入第3章示例卡册，或导入自己的书籍卡册、先创建一个卡组。建议分类：'+placeholder));
-      empty.append(action('一键导入第3章示例卡册',importSampleDeck,'mc-import-sample mc-primary'),action('创建第一个卡组',()=>{formKind='deck';editId=null;page='form';notice='';render();}),action('导入卡册',()=>{page='import';preview=null;previewStrategy='skip';notice='';render();}));
+      empty.append(make('p','还没有卡组。可以一键导入「系统知识 · HTTP 状态码」专题或第3章示例卡册，也可以导入自己的卡册、先创建一个卡组。建议分类：'+placeholder));
+      empty.append(action('一键导入第3章示例卡册',importSampleDeck,'mc-import-sample mc-import-deck-button'),action('一键导入 HTTP 状态码专题（36 张）',importHttpDeck,'mc-import-http mc-import-deck-button mc-primary'),action('创建第一个卡组',()=>{formKind='deck';editId=null;page='form';notice='';render();}),action('导入卡册',()=>{page='import';preview=null;previewStrategy='skip';notice='';render();}));
       wrap.append(empty);return;
     }
     const grid=make('div',undefined,'mc-shelf');
@@ -174,7 +213,7 @@ export function mountMemoryCards(root){
     if(filterTag&&!(card.tags||[]).includes(filterTag))return false;
     const keyword=search.trim().toLowerCase();
     if(!keyword)return true;
-    return [card.front,card.back,card.explanation,card.example,card.source,card.note,card.chapter,cardTypeLabel(card),...(card.tags||[])].join('\n').toLowerCase().includes(keyword);
+    return [card.front,card.back,card.explanation,card.example,card.source,card.note,card.chapter,cardTypeLabel(card),...(card.options||[]),...(card.tags||[])].join('\n').toLowerCase().includes(keyword);
   }
   function cardStatusText(card,events){
     if(isPractice(card)){const p=practiceOf(card);return p.status==='done'?'已完成':(p.answer?'待练习（已写作答）':'待练习');}
@@ -213,6 +252,7 @@ export function mountMemoryCards(root){
         info.append(make('strong',ch.chapter));
         const types=BOOK_TYPES.filter(t=>ch.types[t]).map(t=>`${t} ${ch.types[t]}`).join(' · ');
         info.append(make('small',`共 ${ch.total} 张${types?'（'+types+'）':''} · 已学 ${ch.studied}/${ch.learning}${ch.practice?' · 实践 '+ch.practiceDone+'/'+ch.practice:''}${ch.due?' · 今日待复习 '+ch.due:''}${ch.wrong?' · 错题 '+ch.wrong:''}`));
+        if(String(ch.chapter).includes(STATUS_TOPIC))info.append(make('small','排查原则：'+STATUS_BOUNDARY,'mc-topic-boundary'));
         const buttons=make('div',undefined,'mc-chapter-actions');
         if(ch.learning){const b=action('学习本章',()=>startStudy(d.id,ch.chapter));buttons.append(b);}
         if(ch.wrong)buttons.append(action(`强化错题（${ch.wrong}）`,()=>startStudy(d.id,ch.chapter,'hard')));
@@ -267,7 +307,7 @@ export function mountMemoryCards(root){
         meta.append(make('span','来源：'+(c.source||'未填写')));
         if(c.tags?.length)meta.append(make('span',c.tags.join('、')));
         const actions=make('div',undefined,'mc-card-row-actions');
-        actions.append(action('预览',()=>{previewId=c.id;page='preview';notice='';render();}),action('编辑',()=>{formKind='card';editId=c.id;page='form';notice='';render();}),action('删除',()=>deleteCard(c)));
+        actions.append(action('预览',()=>{previewId=c.id;page='preview';notice='';render();window.scrollTo(0,0);}),action('编辑',()=>{formKind='card';editId=c.id;page='form';notice='';render();}),action('删除',()=>deleteCard(c)));
         row.append(head,meta,actions);list.append(row);
       }
     }
@@ -307,11 +347,24 @@ export function mountMemoryCards(root){
     const wrap=shell(cardTypeLabel(c),()=>{page='deck';render();});
     const detail=make('article',undefined,'mc-card-detail');
     const meta=make('div',undefined,'mc-study-meta');meta.append(make('span',cardTypeLabel(c)));if(c.chapter)meta.append(make('span',c.chapter));for(const tag of c.tags||[])meta.append(make('span',tag));detail.append(meta);
-    const q=make('div',undefined,'mc-preview-question');appendRich(q,c.front);detail.append(make('h2','正面问题'),q);
-    const a=make('div',undefined,'mc-preview-answer');appendRich(a,c.back);detail.append(make('h2',BOOK_TYPES.includes(c.type)?'背面答案（书中观点）':'背面答案'),a);
-    if(c.explanation){const el=make('div',undefined,'mc-richtext');appendRich(el,c.explanation);detail.append(make('h3','补充解释'+(BOOK_TYPES.includes(c.type)?'（书中观点整理）':'')),el);}
-    if(c.example){const el=make('div',undefined,'mc-richtext');appendRich(el,c.example);detail.append(make('h3',BOOK_TYPES.includes(c.type)?'业务案例（自编练习，非书中原文）':'例子'),el);}
-    if(c.source)detail.append(make('p','来源小节：'+c.source,'mc-source'));
+    const bookMode=d?.category==='书籍学习';
+    const q=make('div',undefined,'mc-preview-question');appendQuestionContent(q,c);detail.append(make('h2','正面问题'),q);
+    if(isQuizCard(c)&&Array.isArray(c.options)){
+      detail.append(make('h2','选项'));
+      const opts=make('div',undefined,'mc-preview-options');
+      c.options.forEach((text,index)=>{
+        const row=make('div',undefined,'mc-preview-option'+(index===c.answer?' mc-quiz-correct':''));
+        row.append(make('span',String.fromCharCode(65+index)+'.','mc-quiz-letter'),make('span',text,'mc-quiz-text'));
+        if(index===c.answer)row.append(make('span','正确选项','mc-option-mark'));
+        opts.append(row);
+      });
+      detail.append(opts);
+    }
+    const a=make('div',undefined,'mc-preview-answer');appendAnswerContent(a,c.back);detail.append(make('h2',isQuizCard(c)?'答案与解析':(bookMode?'背面答案（书中观点）':'背面答案')),a);
+    if(isStatusCard(c)&&!String(c.back||'').includes('边界提醒'))detail.append(make('p','排查提示：'+STATUS_BOUNDARY,'mc-boundary-note'));
+    if(c.explanation){const el=make('div',undefined,'mc-richtext');appendRich(el,c.explanation);detail.append(make('h3','补充解释'+(bookMode?'（书中观点整理）':'')),el);}
+    if(c.example){const el=make('div',undefined,'mc-richtext');appendRich(el,c.example);detail.append(make('h3',bookMode?'业务案例（自编练习，非书中原文）':'例子'),el);}
+    if(c.source)detail.append(make('p',(bookMode?'来源小节：':'来源：')+c.source,'mc-source'));
     if(c.note){const el=make('div',undefined,'mc-richtext');appendRich(el,c.note);detail.append(make('h3','个人笔记'),el);}
     if(isPractice(c)){const p=practiceOf(c);detail.append(make('h3','实践状态'),make('p',p.status==='done'?'已完成':'待练习'));if(p.answer){const el=make('div',undefined,'mc-richtext');appendRich(el,p.answer);detail.append(make('h3','个人作答'),el);}}
     if(c.phonetic)detail.append(make('p','音标 '+c.phonetic,'mc-study-english'));
@@ -348,19 +401,28 @@ export function mountMemoryCards(root){
     const [chapterWrap,chapter]=field('章节','',false,'例如：第3章 需求沟通过程');chapter.value=card?.chapter||'';
     const [frontWrap,front]=field('正面问题',card?.front||'',true);front.required=true;
     const [backWrap,back]=field('背面答案',card?.back||'',true);back.required=true;
+    const quizBox=make('div',undefined,'mc-quiz-fields');
+    const [optionsWrap,optionsInput]=field('场景选项（每行一个，2–6 个）',(card?.options||[]).join('\n'),true,'例如：\n先查响应体业务码\n重启后端服务\n重新登录');
+    const [answerWrap,answerInput]=field('正确选项序号（从 1 开始）',card&&Number.isInteger(card.answer)?String(card.answer+1):'1');
+    answerInput.type='number';answerInput.min='1';answerInput.max='6';
+    quizBox.append(optionsWrap,answerWrap,make('p','仅场景选择题使用：答错按「忘记」记入错题强化，答对按「记得」安排间隔复习；解析写在「背面答案」与「补充解释」中。','mc-form-tip'));
+    const syncTypeFields=()=>{quizBox.hidden=typeSelect.value!=='场景选择题';};
+    typeSelect.onchange=syncTypeFields;syncTypeFields();
     const [expWrap,explanation]=field('补充解释',card?.explanation||'',true);
     const [exampleWrap,example]=field('业务案例（自编，非书中原文，可选）',card?.example||'',true);
     const [sourceWrap,source]=field('来源小节',card?.source||'',false,'例如：3.1.3 识别需求背后需要解决的问题');
     const [tagsWrap,tags]=field('标签（逗号分隔）',(card?.tags||[]).join('，'),false,'例如：需求沟通，需求类型');
     const [noteWrap,note]=field('个人笔记（可选，导入更新时保留）',card?.note||'',true);
     const levelLabel=make('label','学习层次（旧版兼容）','mc-field');const level=make('select');for(const v of ['记忆','理解','应用'])level.append(new Option(v,v));level.value=card?.level||'记忆';levelLabel.append(level);
-    form.append(deckLabel,typeLabel,chapterWrap,frontWrap,backWrap,expWrap,exampleWrap,sourceWrap,tagsWrap,noteWrap,levelLabel);
+    form.append(deckLabel,typeLabel,chapterWrap,frontWrap,backWrap,quizBox,expWrap,exampleWrap,sourceWrap,tagsWrap,noteWrap,levelLabel);
     const extra=make('details',undefined,'mc-form-extra');extra.append(make('summary','英语卡可选字段（音标 / 词组）'));
     const [phoneticWrap,phonetic]=field('音标',card?.phonetic||'');const [phrasesWrap,phrases]=field('词组',card?.phrases||'',true);extra.append(phoneticWrap,phrasesWrap);form.append(extra);
     form.append(action('保存卡片',()=>{
       try{
         const id=card?.id||uuid();const typeVal=typeSelect.value;
         const input={...(card||{}),id,deckId:deckSelect.value,chapter:chapter.value,front:front.value,back:back.value,explanation:explanation.value,example:example.value,source:source.value,tags:tags.value.split(/[,，]/).map(x=>x.trim()).filter(Boolean),level:level.value,note:note.value,phonetic:phonetic.value,phrases:phrases.value,createdAt:card?.createdAt||stamp(),updatedAt:stamp()};
+        if(typeVal==='场景选择题'){input.options=optionsInput.value.split('\n').map(x=>x.trim()).filter(Boolean);input.answer=Number(answerInput.value)-1;}
+        else{delete input.options;delete input.answer;}
         if(typeVal===LEGACY_CARD_TYPE)delete input.type;else input.type=typeVal;
         const obj=typeVal===LEGACY_CARD_TYPE?validateCard(input):validateBookCard(input);
         const fresh=data();const next=fresh.cards.some(c=>c.id===obj.id)?fresh.cards.map(c=>c.id===obj.id?obj:c):[...fresh.cards,obj];
@@ -420,40 +482,43 @@ export function mountMemoryCards(root){
     });
     return {kind:'legacy',...importPreview(mapped,state.cards),newDecks,backup,strategy:'skip'};
   }
-  async function importSampleDeck(){
+  async function importDeckFromUrl(url,label){
     if(importing)return;
     importing=true;
-    root.querySelectorAll('.mc-import-sample').forEach(button=>{button.disabled=true;});
-    notice='正在读取并导入第3章示例卡册…';showNotice();
+    root.querySelectorAll('.mc-import-deck-button').forEach(button=>{button.disabled=true;});
+    notice='正在读取并导入'+label+'…';showNotice();
     try{
-      const response=await fetch(SAMPLE_DECK_URL,{cache:'no-store'});
-      if(!response.ok)throw Error('示例文件加载失败（HTTP '+response.status+'）');
-      let raw;try{raw=await response.json();}catch{throw Error('示例文件不是有效 JSON');}
+      const response=await fetch(url,{cache:'no-store'});
+      if(!response.ok)throw Error('卡册文件加载失败（HTTP '+response.status+'）');
+      let raw;try{raw=await response.json();}catch{throw Error('卡册文件不是有效 JSON');}
       const doc=normalizeImportDoc(raw);
-      if(doc.kind!=='book')throw Error('示例文件不是书籍卡册格式');
+      if(doc.kind!=='book')throw Error('卡册文件不是卡片册格式');
       const state=data();
       const plan=planBookImport(doc,{decks:state.decks,cards:state.cards,events:state.events},{strategy:'skip'});
-      if(plan.errors.length)throw Error('示例卡册校验未通过：'+plan.errors[0].message);
+      if(plan.errors.length)throw Error('卡册校验未通过：'+plan.errors[0].message);
       if(plan.deckChanged||plan.counts.added||plan.counts.updated||plan.reviewsToRestore.length){
         window.LambertData.writeMany({card_decks:plan.next.card_decks,cards:plan.next.cards,card_reviews:plan.next.card_reviews});
       }
       const r=plan.counts;
-      notice=`第3章示例卡册导入完成：新增 ${r.added}、更新 ${r.updated}、跳过 ${r.skipped}、失败 ${r.failed}`+(plan.foundDeck?'；合并到已有卡册，保留个人笔记、作答与复习记录':'');
+      notice=`${label}导入完成：新增 ${r.added}、更新 ${r.updated}、跳过 ${r.skipped}、失败 ${r.failed}`+(plan.foundDeck?'；已合并到卡组「'+plan.deck.name+'」，保留已有卡片、个人笔记与复习记录':'');
       selected=plan.targetDeckId;preview=null;previewStrategy='skip';page='deck';render();window.scrollTo(0,0);
     }catch(error){
       notice='一键导入失败：'+error.message+'。未写入任何卡片，可重试';showNotice();
     }finally{
       importing=false;
-      root.querySelectorAll('.mc-import-sample').forEach(button=>{button.disabled=false;});
+      root.querySelectorAll('.mc-import-deck-button').forEach(button=>{button.disabled=false;});
     }
   }
+  const importSampleDeck=()=>importDeckFromUrl(SAMPLE_DECK_URL,'第3章示例卡册');
+  const importHttpDeck=()=>importDeckFromUrl(HTTP_DECK_URL,'HTTP 状态码专题');
   function renderImportPage(){
     const wrap=shell('导入卡册',()=>{if(selected){page='deck';}else{page='shelf';}render();});
     wrap.append(make('p','支持 v2 书籍卡册 JSON（推荐，含章节、类型、来源小节与重复更新）、旧版 v1 JSON 与 CSV。先预览卡册、章节、数量、样例和全部校验错误，确认后才会写入本机并进入同步队列。'));
     const templates=make('div',undefined,'mc-toolbar mc-toolbar-secondary');
     const templateCard={id:'sample-001',deckId:'sample-deck',chapter:'第1章 示例章节',type:'理解卡',front:'示例问题',back:'示例答案',explanation:'补充解释',source:'1.1 示例小节',tags:['示例'],example:'自编业务案例（非书中原文）'};
     const templateDoc={format:'lambert-memory-cards',version:CARD_FORMAT_VERSION,kind:'book-deck',deck:{id:'book-sample',name:'示例卡册',category:'书籍学习',book:'示例书名',author:'示例作者'},cards:[templateCard]};
-    templates.append(action('一键导入第3章示例卡册（15 张）',importSampleDeck,'mc-import-sample mc-primary'));
+    templates.append(action('一键导入第3章示例卡册（15 张）',importSampleDeck,'mc-import-sample mc-import-deck-button mc-primary'));
+    templates.append(action('一键导入 HTTP 状态码专题（18 状态码 + 18 场景题）',importHttpDeck,'mc-import-http mc-import-deck-button'));
     templates.append(action('下载 v2 JSON 模板',()=>download('book-cards-template-v2.'+'json',JSON.stringify(templateDoc,null,2),'application/json')));
     templates.append(action('下载 CSV 模板',()=>download('memory-cards-template.csv',cardsToCsv({id:'sample-deck',name:'示例卡组'},[templateCard]),'text/csv')));
     wrap.append(templates);
@@ -478,10 +543,10 @@ export function mountMemoryCards(root){
       if(plan.chapters.length){
         box.append(make('h3',`章节（${plan.chapters.length}）`));
         const chapters=make('div',undefined,'mc-preview-chapters');
-        for(const ch of plan.chapters)chapters.append(make('p',`${ch.chapter}：${ch.count} 张（理解卡 ${ch['理解卡']} · 判断卡 ${ch['判断卡']} · 实践卡 ${ch['实践卡']}）`));
+        for(const ch of plan.chapters){const parts=BOOK_TYPES.filter(t=>ch[t]).map(t=>`${t} ${ch[t]}`).join(' · ');chapters.append(make('p',`${ch.chapter}：${ch.count} 张${parts?'（'+parts+'）':''}`));}
         box.append(chapters);
       }
-      if(plan.total-plan.errors.length)box.append(make('p',`类型合计：理解卡 ${plan.typeCounts['理解卡']} · 判断卡 ${plan.typeCounts['判断卡']} · 实践卡 ${plan.typeCounts['实践卡']}`));
+      if(plan.total-plan.errors.length){const parts=BOOK_TYPES.filter(t=>plan.typeCounts[t]).map(t=>`${t} ${plan.typeCounts[t]}`).join(' · ');if(parts)box.append(make('p','类型合计：'+parts));}
       if(plan.samples.length){
         box.append(make('h3','样例'));
         const list=make('div',undefined,'mc-preview-samples');
@@ -609,10 +674,10 @@ export function mountMemoryCards(root){
     practiceId=next.id;answer=false;current=next;notice='';saveStudySession();render();window.scrollTo(0,0);
   }
 
-  function appendBookBlocks(item,c){
-    if(c.explanation){const block=make('section',undefined,'mc-study-extra');block.append(make('h2','补充解释'+(BOOK_TYPES.includes(c.type)?'（书中观点整理）':'')));const body=make('div',undefined,'mc-richtext');appendRich(body,c.explanation);block.append(body);item.append(block);}
-    if(c.example){const block=make('section',undefined,'mc-study-extra');block.append(make('h2',BOOK_TYPES.includes(c.type)?'业务案例（自编练习，非书中原文）':'例子'));const body=make('div',undefined,'mc-richtext');appendRich(body,c.example);block.append(body);item.append(block);}
-    if(c.source){const block=make('section',undefined,'mc-study-extra');block.append(make('h2',BOOK_TYPES.includes(c.type)?'来源小节':'来源'),make('p',c.source,'mc-source'));item.append(block);}
+  function appendBookBlocks(item,c,bookMode=false){
+    if(c.explanation){const block=make('section',undefined,'mc-study-extra');block.append(make('h2','补充解释'+(bookMode?'（书中观点整理）':'')));const body=make('div',undefined,'mc-richtext');appendRich(body,c.explanation);block.append(body);item.append(block);}
+    if(c.example){const block=make('section',undefined,'mc-study-extra');block.append(make('h2',bookMode?'业务案例（自编练习，非书中原文）':'例子'));const body=make('div',undefined,'mc-richtext');appendRich(body,c.example);block.append(body);item.append(block);}
+    if(c.source){const block=make('section',undefined,'mc-study-extra');block.append(make('h2',bookMode?'来源小节':'来源'),make('p',c.source,'mc-source'));item.append(block);}
     if(c.note){const block=make('section',undefined,'mc-study-extra');block.append(make('h2','个人笔记'));const body=make('div',undefined,'mc-richtext');appendRich(body,c.note);block.append(body);item.append(block);}
     if(c.phonetic)item.append(make('p','音标 '+c.phonetic,'mc-study-english'));
     if(c.phrases)item.append(make('p','词组 '+c.phrases,'mc-study-english'));
@@ -678,6 +743,7 @@ export function mountMemoryCards(root){
     const track=make('div',undefined,'mc-study-track');track.setAttribute('role','progressbar');track.setAttribute('aria-label','本轮进度');track.setAttribute('aria-valuenow',String(done));track.setAttribute('aria-valuemax',String(done+remaining));
     const fill=make('div',undefined,'mc-study-fill');fill.style.width=(done+remaining?done/(done+remaining)*100:100)+'%';track.append(fill);progress.append(count,detail,track);wrap.append(progress);
     const message=make('p',notice,'mc-notice');message.setAttribute('role','status');message.setAttribute('aria-live','polite');wrap.append(message);
+    if(scope.some(isStatusCard))wrap.append(make('p','排查提示：'+STATUS_BOUNDARY,'mc-topic-banner'));
     if(!hasQueue&&!(answer&&current)){
       const doneCard=make('section',undefined,'mc-study-complete');
       doneCard.append(make('div','✓','mc-study-complete-icon'),make('h1',studyMode==='hard'?'错题强化完成':(sessionEvents.length?'本轮学习完成':'暂无待学习卡片')));
@@ -689,25 +755,59 @@ export function mountMemoryCards(root){
       wrap.append(doneCard);root.append(wrap);return;
     }
     const c=current;
+    const bookMode=d.category==='书籍学习';
+    const quiz=isQuizCard(c);
+    const quizRevealed=quiz&&answer&&quizPick!==null;
+    const revealed=quiz?quizRevealed:answer;
     const stage=make('div',undefined,'mc-study-stage');
-    const item=make('article',undefined,'mc-study-card mc-study-focus-card'+(answer?' mc-study-revealed':''));
+    const item=make('article',undefined,'mc-study-card mc-study-focus-card'+(revealed?' mc-study-revealed':''));
     const meta=make('div',undefined,'mc-study-meta');
     meta.append(make('span',cardTypeLabel(c)));
     if(c.chapter)meta.append(make('span',c.chapter));
     if(c.tags?.length)meta.append(make('span',c.tags.slice(0,4).join(' · ')+(c.tags.length>4?' …':'')));
     item.append(meta);
-    const isLong=c.front.length>42||c.front.includes('\n')||c.front.includes('```');
-    const question=make('div',undefined,'mc-study-question'+(isLong?' mc-study-question-long':''));appendRich(question,c.front);item.append(question);
-    if(answer){
-      item.append(make('div','答案'+(BOOK_TYPES.includes(c.type)?'（书中观点）':''),'mc-study-answer-label'));
-      const answerBox=make('div',undefined,'mc-study-answer');appendRich(answerBox,c.back);item.append(answerBox);
-      appendBookBlocks(item,c);
-    }else{
+    const isLong=quiz?(c.front.length>42||c.front.includes('\n')):(!c.code&&(c.front.length>42||c.front.includes('\n')||c.front.includes('```')));
+    const question=make('div',undefined,'mc-study-question'+(isLong?' mc-study-question-long':''));appendQuestionContent(question,c);item.append(question);
+    if(quiz&&Array.isArray(c.options)){
+      const options=make('div',undefined,'mc-quiz-options');
+      c.options.forEach((text,index)=>{
+        const selected=quizRevealed&&quizPick===index;
+        const isCorrect=index===c.answer;
+        const cls='mc-quiz-option'+(quizRevealed?(isCorrect?' mc-quiz-correct':(selected?' mc-quiz-wrong':' mc-quiz-dim')):'')+(selected?' mc-quiz-selected':'');
+        const button=action('',()=>pickQuiz(index),cls);button.dataset.index=String(index);button.disabled=quizRevealed;
+        button.setAttribute('aria-label','选项 '+String.fromCharCode(65+index)+'：'+text);
+        button.append(make('span',String.fromCharCode(65+index),'mc-quiz-letter'),make('span',text,'mc-quiz-text'));
+        options.append(button);
+      });
+      item.append(options);
+    }
+    if(quizRevealed){
+      const correct=quizPick===c.answer;
+      const result=make('div',undefined,'mc-quiz-result '+(correct?'mc-quiz-result-correct':'mc-quiz-result-wrong'));
+      result.append(make('strong',correct?'✓ 回答正确':'✗ 回答错误'),make('span','正确答案：'+String.fromCharCode(65+c.answer)+'. '+c.options[c.answer]));
+      item.append(result);
+      item.append(make('div','答案与解析','mc-study-answer-label'));
+      const answerBox=make('div',undefined,'mc-study-answer');appendAnswerContent(answerBox,c.back);item.append(answerBox);
+      if(isStatusCard(c)&&!String(c.back||'').includes('边界提醒'))item.append(make('p','排查提示：'+STATUS_BOUNDARY,'mc-boundary-note'));
+      appendBookBlocks(item,c,bookMode);
+    }else if(answer&&!quiz){
+      item.append(make('div','答案'+(bookMode?'（书中观点）':''),'mc-study-answer-label'));
+      const answerBox=make('div',undefined,'mc-study-answer');appendAnswerContent(answerBox,c.back);item.append(answerBox);
+      if(isStatusCard(c)&&!String(c.back||'').includes('边界提醒'))item.append(make('p','排查提示：'+STATUS_BOUNDARY,'mc-boundary-note'));
+      appendBookBlocks(item,c,bookMode);
+    }else if(!quiz){
       item.append(make('p','先尝试回忆，再查看答案','mc-study-hint'));
       item.append(action('查看答案',()=>{answer=true;render();},'mc-primary mc-study-flip'),make('small','空格键翻面','mc-study-keyhint'));
+    }else{
+      item.append(make('p','选择一个最合适的选项，答完立即显示对错与解析','mc-study-hint'));
+      item.append(make('small','数字键 1–4 选择选项','mc-study-keyhint'));
     }
     stage.append(item);wrap.append(stage);
-    if(answer){
+    if(quizRevealed){
+      const correct=quizPick===c.answer;
+      wrap.append(action(correct?'下一题 →':'记入错题并继续 →',()=>score(c,correct?RATINGS[2][1]:RATINGS[0][1]),'mc-primary mc-quiz-next'));
+      wrap.append(make('small','答对按「记得」、答错按「忘记」记录；Enter 继续。答错会进入错题强化。','mc-quiz-keyhint'));
+    }else if(answer){
       const scores=make('div',undefined,'mc-scores');
       for(const [index,r] of intervals(c,events).entries()){
         const button=action('',()=>score(c,r.rating),'mc-score mc-score-'+index);
@@ -718,6 +818,12 @@ export function mountMemoryCards(root){
     }
     if(last)wrap.append(action('↶ 撤销上次评分',undo,'mc-study-undo'));
     root.append(wrap);
+  }
+
+  function pickQuiz(index){
+    if(locked||answer||!current||!isQuizCard(current))return;
+    if(!Number.isInteger(index)||index<0||index>=(current.options||[]).length)return;
+    quizPick=index;answer=true;render();
   }
 
   function renderPracticeScreen(d,practiceCards,c,index,events){
@@ -758,7 +864,7 @@ export function mountMemoryCards(root){
     if(answer){
       item.append(make('div','参考做法（书中观点）','mc-study-answer-label'));
       const answerBox=make('div',undefined,'mc-study-answer');appendRich(answerBox,c.back);item.append(answerBox);
-      appendBookBlocks(item,c);
+      appendBookBlocks(item,c,d.category==='书籍学习');
       if(c.note){/* already appended by appendBookBlocks */}
     }
     stage.append(item);wrap.append(stage);
@@ -776,7 +882,7 @@ export function mountMemoryCards(root){
       const event={id:uuid(),cardId:c.id,deckId:c.deckId,rating,wasNew,reviewedAt:stamp()};
       window.LambertData.write('card_reviews',[...state.events,event]);
       last=event;if(studyMode==='hard')hardQueue=hardQueue.filter(id=>id!==c.id);
-      current=null;answer=false;notice='';saveStudySession();render();window.scrollTo(0,0);
+      current=null;answer=false;quizPick=null;notice='';saveStudySession();render();window.scrollTo(0,0);
     }catch(error){notice='评分失败：'+error.message;showNotice();}
     finally{locked=false;}
   }
@@ -788,13 +894,24 @@ export function mountMemoryCards(root){
       window.LambertData.write('card_reviews',[...state.events,event]);
       const card=state.cards.find(c=>c.id===last.cardId)||null;
       if(studyMode==='hard'&&card&&!hardQueue.includes(card.id))hardQueue=[card.id,...hardQueue];
-      current=card;last=null;answer=true;notice='已撤销评分并恢复卡片';saveStudySession();render();window.scrollTo(0,0);
+      current=card;last=null;
+      if(isQuizCard(card)){answer=false;quizPick=null;}else answer=true;
+      notice='已撤销评分并恢复卡片';saveStudySession();render();window.scrollTo(0,0);
     }catch(error){notice='撤销失败：'+error.message;showNotice();}
     finally{locked=false;}
   }
 
   document.addEventListener('keydown',event=>{
-    if(!root.classList.contains('activeView')||page!=='study'||studyMode==='practice'||event.repeat||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||!root.querySelector('.mc-study-settings')?.hidden)return;
+    if(suspended||!root.classList.contains('activeView')||page!=='study'||studyMode==='practice'||event.repeat||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||!root.querySelector('.mc-study-settings')?.hidden)return;
+    const quiz=isQuizCard(current);
+    if(quiz&&!answer){
+      if(/^[1-4]$/.test(event.key)){event.preventDefault();pickQuiz(Number(event.key)-1);}
+      return;
+    }
+    if(quiz&&answer){
+      if(event.key==='Enter'&&quizPick!==null&&current){event.preventDefault();score(current,quizPick===current.answer?RATINGS[2][1]:RATINGS[0][1]);}
+      return;
+    }
     if(event.code==='Space'&&!answer){event.preventDefault();answer=true;render();}
     if(answer&&/^[1-4]$/.test(event.key)){event.preventDefault();if(current)score(current,RATINGS[Number(event.key)-1][1]);}
   });
@@ -807,7 +924,7 @@ export function mountMemoryCards(root){
   window.addEventListener('online',updateSyncWidgets);
   window.addEventListener('offline',updateSyncWidgets);
   let wasActive=root.classList.contains('activeView');
-  new MutationObserver(()=>{const isActive=root.classList.contains('activeView');if(page==='study'&&wasActive&&!isActive)leaveStudy();wasActive=isActive;}).observe(root,{attributes:true,attributeFilter:['class']});
+  new MutationObserver(()=>{const isActive=root.classList.contains('activeView');if(!suspended&&page==='study'&&wasActive&&!isActive)leaveStudy();wasActive=isActive;}).observe(root,{attributes:true,attributeFilter:['class']});
   try{
     const saved=JSON.parse(sessionStorage.getItem(resumeKey())||'null');
     if(saved?.deckId&&Number.isFinite(new Date(saved.startedAt).getTime())){
@@ -816,4 +933,9 @@ export function mountMemoryCards(root){
     }
   }catch{}
   render();
+  return {
+    show(){suspended=false;root.classList.add('activeView');render();},
+    hide(){if(suspended)return;suspended=true;root.classList.remove('activeView');leaveStudyChrome();flushPracticeAnswer();},
+    active(){return !suspended&&root.classList.contains('activeView');}
+  };
 }

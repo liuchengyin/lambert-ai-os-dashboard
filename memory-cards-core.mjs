@@ -3,7 +3,7 @@ import {createEmptyCard,fsrs,Rating} from './vendor/ts-fsrs-5.4.1/index.mjs';
 export const CARD_FORMAT_VERSION=2;
 export const LEGACY_FORMAT_VERSION=1;
 export const BOOK_FORMAT='lambert-memory-cards';
-export const BOOK_TYPES=['理解卡','判断卡','实践卡'];
+export const BOOK_TYPES=['理解卡','判断卡','实践卡','场景选择题'];
 export const LEGACY_CARD_TYPE='记忆卡';
 export const RATINGS=[['忘记',Rating.Again],['困难',Rating.Hard],['记得',Rating.Good],['熟练',Rating.Easy]];
 const scheduler=fsrs({enable_fuzz:false});
@@ -12,6 +12,7 @@ export const startOfDay=value=>Math.floor((time(value)+8*3600000)/86400000)*8640
 const normKey=(deckId,front)=>String(deckId??'')+'\u0000'+String(front??'').trim().toLowerCase();
 export const uuid=()=>crypto.randomUUID();
 export const isPractice=card=>card?.type==='实践卡';
+export const isQuizCard=card=>card?.type==='场景选择题';
 export const practiceOf=card=>{
   const p=card?.practice;
   return {status:p?.status==='done'?'done':'todo',answer:typeof p?.answer==='string'?p.answer:'',updatedAt:typeof p?.updatedAt==='string'?p.updatedAt:''};
@@ -93,7 +94,7 @@ export function validateBookCard(input){
   if(!id)throw fieldError('id','缺少唯一 ID');
   if(id.length>120||/[\u0000-\u001f]/.test(id))throw fieldError('id','唯一 ID 格式错误（1–120 字符）');
   const type=String(input.type||'').trim();
-  if(!BOOK_TYPES.includes(type))throw fieldError('type','类型必须是理解卡、判断卡或实践卡');
+  if(!BOOK_TYPES.includes(type))throw fieldError('type','类型必须是理解卡、判断卡、实践卡或场景选择题');
   const chapter=String(input.chapter||'').trim();
   if(!chapter)throw fieldError('chapter','缺少章节');
   const front=String(input.front||'').trim();
@@ -109,7 +110,18 @@ export function validateBookCard(input){
   if(!uniqueTags.length)throw fieldError('tags','至少需要 1 个标签');
   if(chapter.length>120)throw fieldError('chapter','章节名称过长');
   if(front.length>4000||back.length>12000||explanation.length>12000||source.length>300)throw fieldError('length','字段内容过长');
-  return {...input,id,type,chapter,front,back,explanation,example:String(input.example||''),source,tags:uniqueTags,level:['记忆','理解','应用'].includes(input.level)?input.level:(type==='理解卡'?'理解':'应用'),note:typeof input.note==='string'?input.note:''};
+  const {options:rawOptions,answer:rawAnswer,...rest}=input;
+  let quizFields={};
+  if(type==='场景选择题'){
+    const options=(Array.isArray(rawOptions)?rawOptions:[]).map(x=>String(x??'').trim());
+    if(options.length<2||options.length>6)throw fieldError('options','场景选择题需要 2–6 个选项');
+    if(options.some(x=>!x))throw fieldError('options','选项内容不能为空');
+    const answer=typeof rawAnswer==='number'?rawAnswer:Number(String(rawAnswer??'').trim());
+    if(!Number.isInteger(answer)||answer<0||answer>=options.length)throw fieldError('answer','正确选项序号超出范围');
+    if(options.length>6||options.some(x=>x.length>1000))throw fieldError('length','选项内容过长');
+    quizFields={options,answer};
+  }
+  return {...rest,...quizFields,id,type,chapter,front,back,explanation,example:String(input.example||''),source,tags:uniqueTags,level:['记忆','理解','应用'].includes(input.level)?input.level:(type==='理解卡'?'理解':'应用'),note:typeof input.note==='string'?input.note:''};
 }
 export function parseCsv(text){
   const rows=[];let row=[],cell='',quoted=false;
@@ -148,7 +160,7 @@ export function normalizeImportDoc(doc){
   const deck={...deckInput,id:String(deckInput.id||'').trim()||undefined,name,category:String(deckInput.category||'书籍学习').trim()||'书籍学习'};
   return {kind:'book',deck,cards:doc.cards,reviews:doc.reviews||[],schedules:Array.isArray(doc.schedules)?doc.schedules:[],backup:!!doc.backup};
 }
-const contentFields=['deckId','chapter','type','front','back','explanation','example','source','tags','level'];
+const contentFields=['deckId','chapter','type','front','back','explanation','example','source','tags','level','code','options','answer'];
 const contentOf=card=>Object.fromEntries(contentFields.map(key=>[key,card[key]]));
 const sameContent=(a,b)=>JSON.stringify(contentOf(a))===JSON.stringify(contentOf(b));
 function mergeUpdatedCard(oldCard,newCard,deckId,nowIso){
@@ -221,7 +233,7 @@ export function planBookImport(fileDoc,existing,{strategy='skip',now=new Date()}
   const chapters=[],chapterMap=new Map();
   for(const card of normalized){
     const key=String(card.chapter||'').trim()||'未分章';
-    if(!chapterMap.has(key)){const row={chapter:key,count:0,理解卡:0,判断卡:0,实践卡:0};chapterMap.set(key,row);chapters.push(row);}
+    if(!chapterMap.has(key)){const row={chapter:key,count:0,...Object.fromEntries(BOOK_TYPES.map(t=>[t,0]))};chapterMap.set(key,row);chapters.push(row);}
     const row=chapterMap.get(key);row.count++;row[card.type]++;
   }
   const typeCounts=Object.fromEntries(BOOK_TYPES.map(t=>[t,normalized.filter(c=>c.type===t).length]));
