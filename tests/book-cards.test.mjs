@@ -136,3 +136,21 @@ test('导出卡册不含学习记录；备份包含复习事件/计划并可恢�
   assert.equal(again.counts.skipped,15);assert.equal(again.reviewsToRestore.length,0);
   assert.equal(again.next.card_reviews.length,1);
 });
+
+test('第3章卡片逐条标注来源小节，书中观点整理与自编练习分开，不把自编清单混入书中观点',()=>{
+  for(const card of file.cards){
+    assert.match(card.source,/^3\.[1-4](\.\d)? /,'来源应以第3章小节编号和标题开头：'+card.id+' → '+card.source);
+    assert.match(card.explanation,/^书中观点整理：/,'补充解释应标明书中观点整理：'+card.id);
+    assert.match(card.example,/^【自编练习·非书中原文/,'业务案例/检查清单应标明自编非原文：'+card.id);
+  }
+  const p02=file.cards.find(c=>c.id==='dpm-ch03-p02');
+  must(p02.explanation.includes('蓝色部分（指标定义、维度定义、表结构、特殊口径和其他诉求、输出方式）'),'表3-4-2蓝色部分应为5项PRD主体依据：'+p02.explanation);
+  assert.equal(p02.explanation.includes('蓝色部分（背景'),false,'背景/业务目标/数据使用在表3-4-2为绿色，不应写成蓝色部分');
+  const p03=file.cards.find(c=>c.id==='dpm-ch03-p03');
+  assert.equal(p03.back.includes('可检查项：'),false,'自编检查项应放在 example，不混入书中原则');
+  must(p03.example.includes('可检查项：')&&p03.example.includes('```sql'),'实践卡自编检查清单和 SQL 应在 example 中');
+  const j04=file.cards.find(c=>c.id==='dpm-ch03-j04');
+  must(j04.back.includes('没有专业数据运营角色时 48 小时反馈'),'共识2应区分是否有专业数据运营角色');
+  assert.equal(j04.back.includes('资源不足时 48 小时反馈'),false);
+});
+function must(value,message){assert.ok(value,message);}

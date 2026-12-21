@@ -459,6 +459,34 @@ try{
   });
   await localContext.close();
 
+  const sampleContext=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});
+  await sampleContext.route('**/api/account-config',route=>route.fulfill({json:{configured:false}}));
+  const samplePage=await launchPage(sampleContext,'sample-one-click');
+  await samplePage.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await openCards(samplePage);
+  await step('一键导入第3章示例卡册：无需找文件，写入 15 张；再次点击只跳过重复',async()=>{
+    const fetchUrls=[];
+    samplePage.on('request',request=>{if(request.url().includes('book-cards/data-pm-notes-ch03.json'))fetchUrls.push(request.url());});
+    await samplePage.locator('.mc-empty').getByRole('button',{name:'一键导入第3章示例卡册',exact:true}).click();
+    await samplePage.locator('.mc-chapters').waitFor();
+    must(fetchUrls.length===1&&fetchUrls[0].endsWith('/book-cards/data-pm-notes-ch03.json'),'应请求仓库内置示例JSON：'+fetchUrls.join(','));
+    must((await samplePage.locator('.mc-notice').innerText()).startsWith('第3章示例卡册导入完成：新增 15、更新 0、跳过 0、失败 0'),'一键导入完成提示：'+(await samplePage.locator('.mc-notice').innerText()));
+    must((await samplePage.locator('.mc-deck-meta').innerText()).includes('《写给数据产品经理新人的工作笔记》'),'一键导入后应进入第3章卡册');
+    const first=await stored(samplePage);
+    assert.equal(first.decks.length,1);assert.equal(first.decks[0].id,DECK_ID);assert.equal(first.cards.length,15);assert.equal(first.events.length,0);
+    await samplePage.getByRole('button',{name:'导入',exact:true}).click();
+    await samplePage.locator('#mcImportFile').waitFor();
+    const oneClick=samplePage.getByRole('button',{name:'一键导入第3章示例卡册（15 张）',exact:true});
+    must(await oneClick.count()===1,'导入页也应提供一键导入按钮');
+    await oneClick.click();
+    await samplePage.locator('.mc-chapters').waitFor();
+    must((await samplePage.locator('.mc-notice').innerText()).startsWith('第3章示例卡册导入完成：新增 0、更新 0、跳过 15、失败 0'),'重复一键导入应跳过 15 张：'+(await samplePage.locator('.mc-notice').innerText()));
+    const second=await stored(samplePage);
+    assert.equal(second.decks.length,1);assert.equal(second.cards.length,15);assert.equal(second.events.length,0);
+    assert.deepEqual(samplePage._memoryErrors,[],'一键导入不应产生卡片模块错误');
+  });
+  await sampleContext.close();
+
   // ── 二、同一账户云同步：登录机制复用 / 失败重试 / 手机端离线作答 / 跨端刷新一致 ──
   const uid='11111111-1111-4111-8111-111111111111';
   const email='tester@example.com';

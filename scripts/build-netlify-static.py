@@ -46,6 +46,8 @@ def allowed(path):
         return len(rel.parts) == 2 and rel.parts[1] in PUBLIC_LIB
     if rel.as_posix() == "mobile/update-notes.json":
         return True
+    if rel.parts[0] == "book-cards":
+        return len(rel.parts) == 2 and path.suffix.lower() == ".json"
     if rel.parts[0] == "downloads":
         return len(rel.parts) == 2 and path.suffix.lower() in {".apk", ".sha256", ".zip"}
     if rel.as_posix() == "vendor/pdfjs/LICENSE":
@@ -72,9 +74,11 @@ def main():
     original = "fetch(configUrl,{cache:'no-store',credentials:'omit',signal:"
     replacement = "fetch(configUrl,{cache:'no-store',credentials:'same-origin',signal:"
     text = account_ui.read_text()
-    if text.count(original) != 1:
+    if text.count(original) == 1:
+        text = text.replace(original, replacement, 1)
+    elif text.count(replacement) != 1:
         raise RuntimeError("Account config transport changed; review Netlify-only adaptation")
-    account_ui.write_text(text.replace(original, replacement, 1))
+    account_ui.write_text(text)
     assert (DEST / "index.html").is_file(), "Missing entry point"
     assert (DEST / "app.js").is_file(), "Missing web app"
     assert not (DEST / "api").exists(), "API code exposed"

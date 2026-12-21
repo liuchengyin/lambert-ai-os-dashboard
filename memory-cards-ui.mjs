@@ -10,6 +10,7 @@ const download=(name,content,type)=>{const url=URL.createObjectURL(new Blob([con
 const safeName=value=>String(value||'cards').replace(/[\\/:*?"<>|]/g,'_');
 const placeholder='英语、SQL、履约知识、国际物流关务、系统知识、面试准备';
 const chapterKey=card=>String(card?.chapter||'').trim()||'未分章';
+const SAMPLE_DECK_URL=new URL('book-cards/data-pm-notes-ch03.json',import.meta.url).href;
 
 function appendInline(container,text){
   const chunks=String(text??'').split(/(`[^`\n]+`)/g);
@@ -143,12 +144,12 @@ export function mountMemoryCards(root){
     const s=statsFor(cards,events);
     const top=make('div',undefined,'mc-toolbar');
     top.append(make('strong','今日待复习 '+s.due+' 张'));
-    top.append(action('创建卡组',()=>{formKind='deck';editId=null;page='form';notice='';render();}),action('学习记录',()=>{page='stats';notice='';render();}),action('导入卡册',()=>{page='import';preview=null;previewStrategy='skip';notice='';render();}));
+    top.append(action('创建卡组',()=>{formKind='deck';editId=null;page='form';notice='';render();}),action('学习记录',()=>{page='stats';notice='';render();}),action('导入卡册',()=>{page='import';preview=null;previewStrategy='skip';notice='';render();}),action('一键导入示例卡册',importSampleDeck,'mc-import-sample'));
     wrap.append(top);
     if(!decks.length){
       const empty=make('div',undefined,'mc-empty');
-      empty.append(make('p','还没有卡组。可以导入书籍卡册，或先创建一个卡组。建议分类：'+placeholder));
-      empty.append(action('创建第一个卡组',()=>{formKind='deck';editId=null;page='form';notice='';render();}),action('导入卡册',()=>{page='import';preview=null;previewStrategy='skip';notice='';render();}));
+      empty.append(make('p','还没有卡组。可以一键导入第3章示例卡册，或导入自己的书籍卡册、先创建一个卡组。建议分类：'+placeholder));
+      empty.append(action('一键导入第3章示例卡册',importSampleDeck,'mc-import-sample mc-primary'),action('创建第一个卡组',()=>{formKind='deck';editId=null;page='form';notice='';render();}),action('导入卡册',()=>{page='import';preview=null;previewStrategy='skip';notice='';render();}));
       wrap.append(empty);return;
     }
     const grid=make('div',undefined,'mc-shelf');
@@ -419,13 +420,41 @@ export function mountMemoryCards(root){
     });
     return {kind:'legacy',...importPreview(mapped,state.cards),newDecks,backup,strategy:'skip'};
   }
+  async function importSampleDeck(){
+    if(importing)return;
+    importing=true;
+    root.querySelectorAll('.mc-import-sample').forEach(button=>{button.disabled=true;});
+    notice='正在读取并导入第3章示例卡册…';showNotice();
+    try{
+      const response=await fetch(SAMPLE_DECK_URL,{cache:'no-store'});
+      if(!response.ok)throw Error('示例文件加载失败（HTTP '+response.status+'）');
+      let raw;try{raw=await response.json();}catch{throw Error('示例文件不是有效 JSON');}
+      const doc=normalizeImportDoc(raw);
+      if(doc.kind!=='book')throw Error('示例文件不是书籍卡册格式');
+      const state=data();
+      const plan=planBookImport(doc,{decks:state.decks,cards:state.cards,events:state.events},{strategy:'skip'});
+      if(plan.errors.length)throw Error('示例卡册校验未通过：'+plan.errors[0].message);
+      if(plan.deckChanged||plan.counts.added||plan.counts.updated||plan.reviewsToRestore.length){
+        window.LambertData.writeMany({card_decks:plan.next.card_decks,cards:plan.next.cards,card_reviews:plan.next.card_reviews});
+      }
+      const r=plan.counts;
+      notice=`第3章示例卡册导入完成：新增 ${r.added}、更新 ${r.updated}、跳过 ${r.skipped}、失败 ${r.failed}`+(plan.foundDeck?'；合并到已有卡册，保留个人笔记、作答与复习记录':'');
+      selected=plan.targetDeckId;preview=null;previewStrategy='skip';page='deck';render();window.scrollTo(0,0);
+    }catch(error){
+      notice='一键导入失败：'+error.message+'。未写入任何卡片，可重试';showNotice();
+    }finally{
+      importing=false;
+      root.querySelectorAll('.mc-import-sample').forEach(button=>{button.disabled=false;});
+    }
+  }
   function renderImportPage(){
     const wrap=shell('导入卡册',()=>{if(selected){page='deck';}else{page='shelf';}render();});
     wrap.append(make('p','支持 v2 书籍卡册 JSON（推荐，含章节、类型、来源小节与重复更新）、旧版 v1 JSON 与 CSV。先预览卡册、章节、数量、样例和全部校验错误，确认后才会写入本机并进入同步队列。'));
     const templates=make('div',undefined,'mc-toolbar mc-toolbar-secondary');
     const templateCard={id:'sample-001',deckId:'sample-deck',chapter:'第1章 示例章节',type:'理解卡',front:'示例问题',back:'示例答案',explanation:'补充解释',source:'1.1 示例小节',tags:['示例'],example:'自编业务案例（非书中原文）'};
     const templateDoc={format:'lambert-memory-cards',version:CARD_FORMAT_VERSION,kind:'book-deck',deck:{id:'book-sample',name:'示例卡册',category:'书籍学习',book:'示例书名',author:'示例作者'},cards:[templateCard]};
-    templates.append(action('下载 v2 JSON 模板',()=>download('book-cards-template-v2.json',JSON.stringify(templateDoc,null,2),'application/json')));
+    templates.append(action('一键导入第3章示例卡册（15 张）',importSampleDeck,'mc-import-sample mc-primary'));
+    templates.append(action('下载 v2 JSON 模板',()=>download('book-cards-template-v2.'+'json',JSON.stringify(templateDoc,null,2),'application/json')));
     templates.append(action('下载 CSV 模板',()=>download('memory-cards-template.csv',cardsToCsv({id:'sample-deck',name:'示例卡组'},[templateCard]),'text/csv')));
     wrap.append(templates);
     const fileLabel=make('label','选择 JSON / CSV 文件','mc-file-field');const fileInput=make('input');fileInput.type='file';fileInput.id='mcImportFile';fileInput.accept='.json,.csv,application/json,text/csv';

@@ -94,5 +94,9 @@
   "writing-history-link.js",
   "ai-studio.html",
   "ai-studio.css",
-  "ai-studio.js"
+  "ai-studio.js",
+  "memory-cards-core.mjs",
+  "memory-cards-ui.mjs",
+  "memory-cards.css",
+  "memory-cards.js"
 ]
