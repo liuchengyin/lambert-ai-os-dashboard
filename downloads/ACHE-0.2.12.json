@@ -1,0 +1,12 @@
+{
+  "version": "0.2.12",
+  "versionCode": 23,
+  "label": "ACHE",
+  "applicationId": "app.lambert.tasks",
+  "bytes": 3901938,
+  "sha256": "439471eb7fb9589a7b1c4668cc72b171986a97dbdd148e37dc1bb9d3d82141cf",
+  "sourceCommit": "f584e9744708b6993dc1848b9d652b7c284f5488",
+  "buildRun": null,
+  "build": "local gradle 8.9 / JDK 17 / Android SDK 35 (stable signing)",
+  "certificateSha256": "3ccdfb85321f921a08a18ab54f3b0c9ca760a300a53a034afceab9e2bc88a87b"
+}
