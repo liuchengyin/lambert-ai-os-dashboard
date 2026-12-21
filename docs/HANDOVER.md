@@ -1,6 +1,6 @@
 # Lambert OS 开发交接
 
-更新日期：2026-12-19（北京时间）
+更新日期：2026-12-21（北京时间）
 
 ## 项目地图与接班
 - 项目、代码分支、服务器/数据库位置与 WorkBuddy 接班步骤见 [PROJECT-INVENTORY.md](PROJECT-INVENTORY.md)。
@@ -41,13 +41,15 @@
 - 待办：打通登录→导入卡片→学习复习→云端保存→网页看进度；验收旧数据保留/断网恢复/重复同步去重；让 download.html 指向本次版本。
 
 ## 任务：书籍学习卡册（《写给数据产品经理新人的工作笔记》第3章）
-- 执行者：WorkBuddy。状态：**本地实现与自动化测试完成，已提交待推送/PR；未合并、未部署**。
+- 执行者：WorkBuddy。状态：**网页端开发、真实跨端验收与 PR 已完成；未合并、未发布生产、未做 Android**。
 - 详见 [book-cards-20261219.md](handover/book-cards-20261219.md)。
-- 分支：`feat/web-book-cards-20261219`（worktree `lambert-books-worktree`，基于 `codex/memory-study-ui-20261208` @ `4197014`，合入 `origin/main` @ `80a4347` 的 `59dec90`）；功能提交 `9cd2d8f`。
-- 范围：`memory-cards-core.mjs`、`memory-cards-ui.mjs`、`memory-cards.css`、`shared-sync/account-ui.mjs`、`index.html`、`memory-cards.js`、`book-cards/data-pm-notes-ch03.json`、`tests/book-cards*.mjs`。未改动 `mobile/`、`android/`、任务/复盘/听力与数据库迁移；未清空旧数据。
-- 卡片：第 3 章 15 张（理解卡 6、判断卡 5、实践卡 4），书中观点与自编案例分开标注；支持 v2 书籍卡册预览/校验/按 ID 去重（跳过或更新保留笔记、作答、复习记录）、四档评分/撤销/错题强化、实践卡作答与手动完成、刷新恢复、导出与备份。
-- 实际测试：Node 测试 10/10、`npm run check` 8/8；`node tests/book-cards-browser.mjs` 21 步 PASS（本地 dev-server + 系统 Chrome；云端为拦截模拟 Supabase REST，不是真实账号）。
-- 未完成/下一步：①推送分支并开 PR（目标功能分支 `codex/memory-study-ui-20261208`），等待审查；②Android `mobile/` 尚无卡片模块，需接入并打包 APK 才能满足 App 内同账号使用，当前跨端一致性仅在 1440 桌面 + 390 手机视口的浏览器上下文经模拟云验证；③真实 Supabase 账号、真机、线上验收未做；④其余章节待逐步扩充与人工校对；⑤生产发布等用户明确指令，线上当前仍为 `20261208-study1`。
+- PR：https://github.com/liuchengyin/lambert-ai-os-dashboard/pull/151 （OPEN/MERGEABLE，base `codex/memory-study-ui-20261208`，head `feat/web-book-cards-20261219`）。依赖与合并顺序：PR #141 `feat/web-ai-handover-v1` ← `codex/memory-cards-v1` → PR #142 `codex/memory-study-ui-20261208` → 本 PR #151；按 #141 → #142 → #151 合并，不要单独合入 main。
+- 分支：`feat/web-book-cards-20261219`（worktree `lambert-books-worktree`，起点 `4197014`，合入 main 的 `59dec90`）；提交 `9cd2d8f` 功能、`58c2858` 交接、`0d90352` 一键导入与来源标注修订。
+- 验收网址（独立临时沙箱，非生产）：https://lambert-cards-acceptance.app.workbuddy.host/?sharecode=NCO7SII5XV ，`/api/account-config` 已接入真实 Supabase 项目 `igfnaixnglgoftxmfnhk`；登录后空书架/书架/导入页均有「一键导入第3章示例卡册」，点击即可写入自己账户。
+- 范围：`memory-cards-core.mjs`、`memory-cards-ui.mjs`、`memory-cards.css`、`shared-sync/account-ui.mjs`、`index.html`、`memory-cards.js`、`book-cards/data-pm-notes-ch03.json`、`scripts/build-netlify-static.py`、`scripts/netlify-public-root.json`、`tests/book-cards*.mjs`。未改动 `mobile/`、`android/`、任务/复盘/听力和数据库迁移；未清空旧数据。
+- 卡片内容：第 3 章 15 张（理解卡 6、判断卡 5、实践卡 4）已按 EPUB 原文逐卡核对；`explanation` 标注「书中观点整理」，`example` 标注「【自编练习·非书中原文】」，`source` 标注 3.x 小节编号与标题。
+- 实际测试：Node 11/11、`npm run check` 8/8、浏览器自动化 22 步 PASS；**真实网络跨端验收 8/8 PASS**（真实 Supabase，两个真实注册账号 A/B；电脑 1440px 导入→评分→手机 390px 读到卡册/进度→手机实践作答与完成→电脑刷新读到作答/完成/进度 13%→账号 B 隔离且不覆盖账号 A→无运行时错误）。
+- 剩余问题/下一步：①按序合并 PR；②用户验收通过后再安排生产发布（线上仍为 `20261208-study1`）；③验收站 `siteUrl` 固定生产回调，新邮箱注册/找回密码跳转生产域名，已有账号可直接登录；④桌面刷新遇另一设备并发写入时基线「云端数据已更新，点击刷新」可能需再点一次；⑤Android/真机未做；⑥其余章节待扩充与人工校对。
 
 ## 后续任务记录模板
 任务目标 / 执行者 / 分支与提交 / 当前步骤（进行中或完成） / 修改文件 / 实际测试 / 部署状态 / 阻塞 / 下一步。
