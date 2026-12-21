@@ -10,12 +10,14 @@ def build(output,release=None):
     release=release or int(time.time()*1000)
     files={}
     allowed={'.html','.js','.mjs','.css','.json','.svg','.png','.webp','.jpg','.jpeg','.ico','.woff','.woff2'}
-    for folder in ['mobile','shared-sync']:
+    for folder in ['mobile','shared-sync','book-cards','vendor/ts-fsrs-5.4.1']:
         for file in sorted((ROOT/folder).rglob('*')):
             relative=file.relative_to(ROOT)
             if not file.is_file() or 'tooling' in relative.parts or 'node_modules' in relative.parts or 'updates' in relative.parts or file.suffix not in allowed or file.name in ['sw.js','manifest.webmanifest']:
                 continue
             files[str(relative)]=file.read_bytes()
+    for name in ['memory-cards-ui.mjs','memory-cards-core.mjs','memory-cards.css']:
+        files[name]=(ROOT/name).read_bytes()
     public_html=files['mobile/index.html'].decode()
     public_html=re.sub(r'<meta name="lambert-page-release" content="[0-9]+">','',public_html)
     public_html=public_html.replace('</head>','<meta name="lambert-page-release" content="'+str(release)+'"></head>')

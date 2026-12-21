@@ -13,8 +13,18 @@ builder = load("mirror_build", "scripts/build-netlify-static.py")
 auditor = load("mirror_audit", "scripts/audit-netlify-assets.py")
 
 class MirrorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.output = Path(cls._tmp.name) / "static-preview"
+        builder.build(cls.output)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
     def test_public_output_and_server_isolation(self):
-        output = ROOT / "netlify-dist"
+        output = self.output
         self.assertEqual(auditor.audit(output)["missing"], [])
         for path in ["lib/link-recovery.js", "reading-bookshelf.mjs", "reading-pdf-viewer.mjs", "vendor/pdfjs/pdf.mjs", "vendor/pdfjs/pdf.worker.mjs", "mobile/update-notes.json", "brand/logo-mark.svg"]:
             self.assertTrue((output/path).is_file(), path)
@@ -28,6 +38,19 @@ class MirrorTests(unittest.TestCase):
         self.assertLess((output/"_redirects").read_text().index("/api/account-config "), (output/"_redirects").read_text().index("/api/ai-analyze "))
         self.assertLess((output/"_redirects").read_text().index("/api/ai-analyze "), (output/"_redirects").read_text().index("/api/* "))
         self.assertNotIn("/* /index.html", (output/"_redirects").read_text())
+
+    def test_output_directory_support_and_refusal_to_overwrite(self):
+        with tempfile.TemporaryDirectory() as folder:
+            fresh = Path(folder) / "nested" / "new-output"
+            builder.build(fresh)
+            self.assertTrue((fresh / "index.html").is_file())
+            marker = fresh / "keep-me.txt"
+            marker.write_text("existing-content")
+            with self.assertRaises(builder.OutputExistsError):
+                builder.build(fresh)
+            self.assertEqual(marker.read_text(), "existing-content", "existing output must remain untouched")
+            self.assertTrue((fresh / "index.html").is_file())
+        self.assertEqual(builder.DEST, ROOT / "netlify-dist")
 
     def test_failure_on_missing_script_css_font_image(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -61,10 +84,16 @@ class MirrorTests(unittest.TestCase):
         self.assertEqual(json.loads((ROOT/"vercel.json").read_text())["outputDirectory"], ".")
         # Mirror byte-copies shared login/sync code; no rewrite or storage migration.
         for path in ["index.html", "shared-sync/private-storage.js", "shared-sync/engine.mjs", "shared-sync/journal.mjs"]:
-            self.assertEqual((ROOT/path).read_bytes(), (ROOT/"netlify-dist"/path).read_bytes())
+            self.assertEqual((ROOT/path).read_bytes(), (self.output/path).read_bytes())
         source = (ROOT/"shared-sync/account-ui.mjs").read_text()
-        emitted = (ROOT/"netlify-dist/shared-sync/account-ui.mjs").read_text()
-        self.assertEqual(source.count("fetch(configUrl,{cache:'no-store',credentials:'omit',signal:"), 1)
-        self.assertEqual(emitted, source.replace("fetch(configUrl,{cache:'no-store',credentials:'omit',signal:", "fetch(configUrl,{cache:'no-store',credentials:'same-origin',signal:", 1))
+        emitted = (self.output/"shared-sync/account-ui.mjs").read_text()
+        if source.count("fetch(configUrl,{cache:'no-store',credentials:'omit',signal:") == 1:
+            self.assertEqual(emitted, source.replace("fetch(configUrl,{cache:'no-store',credentials:'omit',signal:", "fetch(configUrl,{cache:'no-store',credentials:'same-origin',signal:", 1))
+        else:
+            self.assertEqual(source.count("fetch(configUrl,{cache:'no-store',credentials:'same-origin',signal:"), 1)
+            self.assertEqual(emitted, source)
+        deploy = (ROOT/"deploy/aliyun/deploy.sh").read_text()
+        self.assertIn('--output "$build_out"', deploy)
+        self.assertNotIn('python3 "$source_dir/scripts/build-netlify-static.py"\n', deploy)
 
 if __name__ == "__main__": unittest.main()

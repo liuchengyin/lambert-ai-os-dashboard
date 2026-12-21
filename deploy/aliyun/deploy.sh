@@ -16,6 +16,7 @@ public_host=${LAMBERT_PUBLIC_HOST:-139.196.254.121}
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 backup=$deploy_dir/backups/$stamp
 stage=/var/www/.lambert-stage-$stamp
+build_out=$deploy_dir/builds/$stamp/static
 
 for path in "$source_dir/deploy/server.mjs" "$source_dir/deploy/aliyun/lambert.nginx.conf" "$source_dir/scripts/build-netlify-static.py" "$node_bin" "$env_file"; do
   [[ -f $path ]] || { echo "Missing: $path" >&2; exit 2; }
@@ -26,11 +27,11 @@ done
 [[ $(stat -c %a "$env_file") = 600 ]] || { echo 'runtime.env must be mode 600' >&2; exit 2; }
 sudo -n test -f "/etc/letsencrypt/live/$public_host/fullchain.pem" || { echo 'Issue the TLS certificate first (see README)' >&2; exit 2; }
 
-python3 "$source_dir/scripts/build-netlify-static.py"
-[[ -f $source_dir/netlify-dist/index.html ]] || { echo 'Static build missing' >&2; exit 2; }
+python3 "$source_dir/scripts/build-netlify-static.py" --output "$build_out"
+[[ -f $build_out/index.html ]] || { echo 'Static build missing' >&2; exit 2; }
 sudo -n mkdir -p "$backup" "$stage"
 sudo -n chmod 700 "$backup"
-sudo -n cp -a "$source_dir/netlify-dist/." "$stage/"
+sudo -n cp -a "$build_out/." "$stage/"
 sudo -n cp -a "$nginx_file" "$backup/nginx.conf" 2>/dev/null || true
 sudo -n cp -a "$unit_file" "$backup/lambert-api.service" 2>/dev/null || true
 
