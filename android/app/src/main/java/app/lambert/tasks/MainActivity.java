@@ -19,7 +19,13 @@ public final class MainActivity extends Activity {
  private int bootChecks;
  private final android.os.Handler bootHandler=new android.os.Handler(android.os.Looper.getMainLooper());
  private static final String HOST="appassets.androidplatform.net";
- private boolean local(android.net.Uri u){return "https".equals(u.getScheme())&&HOST.equals(u.getHost())&&u.getPath()!=null&&(u.getPath().startsWith("/assets/mobile/")||u.getPath().startsWith("/assets/shared-sync/"));}
+ private boolean local(android.net.Uri u){
+  if(!"https".equals(u.getScheme())||!HOST.equals(u.getHost())||u.getPath()==null)return false;
+  String path=u.getPath();
+  return path.startsWith("/assets/mobile/")||path.startsWith("/assets/shared-sync/")
+   ||"/assets/memory-cards-ui.mjs".equals(path)||"/assets/memory-cards-core.mjs".equals(path)||"/assets/memory-cards.css".equals(path)
+   ||path.startsWith("/assets/book-cards/")||path.startsWith("/assets/vendor/ts-fsrs-5.4.1/");
+ }
  private boolean cloud(android.net.Uri u){
   if(!"https".equals(u.getScheme())||u.getUserInfo()!=null||(u.getPort()!=-1&&u.getPort()!=443))return false;
   String host=u.getHost(),path=u.getPath();if(host==null||path==null)return false;

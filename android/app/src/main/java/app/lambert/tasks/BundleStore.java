@@ -36,7 +36,13 @@ public final class BundleStore {
   if(active().isEmpty())return null;if(!allowed(path))throw new IOException("invalid_asset");File folder=new File(root,active()),f=new File(folder,path);
   if(!f.getCanonicalPath().startsWith(folder.getCanonicalPath()+File.separator)||!f.isFile())throw new IOException("missing_asset");return f;
  }
- private static boolean allowed(String path){return path.matches("(?:mobile|shared-sync)/[A-Za-z0-9_./-]+\\.(?:html|js|mjs|css|json|svg|png|webp|jpg|jpeg|ico|woff2?)")&&!path.contains("..")&&!path.contains("//")&&!path.startsWith("mobile/updates/")&&!path.startsWith("shared-sync/tooling/");}
+ private static boolean allowed(String path){
+  if(path.contains("..")||path.contains("//")||path.startsWith("mobile/updates/")||path.startsWith("shared-sync/tooling/"))return false;
+  if(path.equals("memory-cards-ui.mjs")||path.equals("memory-cards-core.mjs")||path.equals("memory-cards.css"))return true;
+  if(path.matches("book-cards/[A-Za-z0-9_-]+\\.json"))return true;
+  if(path.matches("vendor/ts-fsrs-5\\.4\\.1/[A-Za-z0-9_./-]+\\.(?:js|mjs|json)"))return true;
+  return path.matches("(?:mobile|shared-sync)/[A-Za-z0-9_./-]+\\.(?:html|js|mjs|css|json|svg|png|webp|jpg|jpeg|ico|woff2?)");
+ }
  public static String digest(byte[] bytes) throws IOException {try{byte[] hash=MessageDigest.getInstance("SHA-256").digest(bytes);StringBuilder s=new StringBuilder();for(byte b:hash)s.append(String.format(Locale.ROOT,"%02x",b&255));return s.toString();}catch(NoSuchAlgorithmException e){throw new IOException(e);}}
  public synchronized boolean install(byte[] zip,String sha,long release) throws IOException {
   if(!wants(sha,release))return false;if(zip.length>MAX_ZIP||!digest(zip).equals(sha))throw new IOException("invalid_digest");
@@ -46,7 +52,7 @@ public final class BundleStore {
    try(ZipInputStream in=new ZipInputStream(new ByteArrayInputStream(zip))){ZipEntry e;byte[] buf=new byte[8192];while((e=in.getNextEntry())!=null){String name=e.getName();if(e.isDirectory()||!allowed(name)||!names.add(name)||++count>200)throw new IOException("invalid_entry");
      File dest=new File(stage,name);if(!dest.getCanonicalPath().startsWith(stage.getCanonicalPath()+File.separator))throw new IOException("invalid_path");Files.createDirectories(dest.getParentFile().toPath());
      try(OutputStream out=new FileOutputStream(dest)){int n;while((n=in.read(buf))!=-1){total+=n;if(total>MAX_CONTENT)throw new IOException("bundle_too_large");out.write(buf,0,n);}}in.closeEntry();}}
-   for(String required:new String[]{"mobile/index.html","mobile/app.js","mobile/store.js","shared-sync/bootstrap.mjs","shared-sync/storage-bridge.js","shared-sync/account-ui.mjs"})if(!names.contains(required))throw new IOException("incomplete_bundle");
+   for(String required:new String[]{"mobile/index.html","mobile/app.js","mobile/store.js","mobile/cards.js","shared-sync/bootstrap.mjs","shared-sync/storage-bridge.js","shared-sync/account-ui.mjs","memory-cards-ui.mjs","memory-cards-core.mjs","memory-cards.css"})if(!names.contains(required))throw new IOException("incomplete_bundle");
    File destination=new File(root,sha);if(destination.exists())remove(destination);move(stage,destination);
    state.setProperty("ready",sha);state.setProperty("readyRelease",String.valueOf(release));save();clean();return true;
   }finally{remove(stage);}
