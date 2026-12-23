@@ -1,6 +1,6 @@
 # App 三模块同步与 Android 0.2.12 构建交接
 
-更新时间：2026-12-21（北京时间）。执行者：WorkBuddy。
+更新时间：2026-12-21（北京时间），2026-12-23 补充下载复核与状态分列。执行者：WorkBuddy。
 
 ## 1. 目标与边界
 
@@ -17,6 +17,18 @@
   - 本交接文档与 APK/下载页更新为紧随其后的文档提交（同分支）
 - PR #151：https://github.com/liuchengyin/lambert-ai-os-dashboard/pull/151 （base `codex/memory-study-ui-20261208`，按 #141 → #142 → #151 合并，不要单独合入 main）。
 - 说明：`downloads/ACHE-0.2.12.json` 的 `sourceCommit` 指向 APK 构建时的代码提交 `f584e97`；文档/下载页提交在其后。
+
+## 2.1 状态记录（三项独立，不混为已完成）
+
+更新时间：2026-12-23。以下三项各自独立记录，**PR 合并、构建成功、真机通过不得互相代替**：
+
+| 项目 | 当前状态 | 证据 / 说明 |
+|---|---|---|
+| PR #151 | **OPEN / MERGEABLE，未合并** | https://github.com/liuchengyin/lambert-ai-os-dashboard/pull/151 ；base `codex/memory-study-ui-20261208`，head `feat/web-book-cards-20261219`；按 #141 → #142 → #151 合并，不代表已合并或已发布。 |
+| 构建成功（Android 0.2.12） | **已完成（2026-12-21 构建，2026-12-23 下载复核）** | Gradle `assembleDebug` 成功、`lintDebug` 0 error、APK 稳定签名与完整 SHA-256 校验通过；代码提交 `f584e97`，APK/下载页/文档提交 `2f92085`；未重复构建。 |
+| 真机通过（安卓手机 / vivo Pad 3） | **未验证，等待用户真机验收** | 尚无真机安装与操作结果；需把 `downloads/ACHE-0.2.12.apk` 安装到安卓手机与 vivo Pad 3 后逐项核对，发现问题再针对修复。 |
+
+- 当前阶段：暂停重复构建，等待手机与 vivo Pad 3 真机验收；只有真机结果返回后才把「真机通过」更新为已完成（或记录问题并修复）。
 
 ## 3. 构建方式
 
@@ -101,9 +113,22 @@ python3 scripts/bundle-android.py
 ### 5.2 安卓 APP 验收
 
 - **APK**：`downloads/ACHE-0.2.12.apk`（仓库内；线上 `https://139.196.254.121/download.html` 未发布更新）。
+  - **实际下载链接（2026-12-23 已实测下载并校验）**：
+    - GitHub 下载页（浏览器打开后点 Download raw file）：https://github.com/liuchengyin/lambert-ai-os-dashboard/blob/2f92085/downloads/ACHE-0.2.12.apk
+    - 直接下载：https://github.com/liuchengyin/lambert-ai-os-dashboard/raw/2f92085/downloads/ACHE-0.2.12.apk （302 跳转 `raw.githubusercontent.com`；本机沙箱访问 `raw.githubusercontent.com` 返回 502，若网络同样受限可用下方 API 方式）
+    - GitHub API 原始文件下载（本机沙箱实测可用，3901938 字节）：
+      ```bash
+      curl -fL -H "Accept: application/vnd.github.raw" \
+        -o ACHE-0.2.12.apk \
+        "https://api.github.com/repos/liuchengyin/lambert-ai-os-dashboard/contents/downloads/ACHE-0.2.12.apk?ref=2f92085"
+      ```
+    - 校验：从远端实际下载到 `/tmp/ACHE-0.2.12-verify.apk`（3901938 字节），完整 SHA-256 与本地构建产物 `android/app/build/outputs/apk/debug/app-debug.apk`、仓库 `downloads/ACHE-0.2.12.apk`、`downloads/ACHE-0.2.12.sha256` **逐字节一致**：`439471eb7fb9589a7b1c4668cc72b171986a97dbdd148e37dc1bb9d3d82141cf`。
   - 版本：`versionName 0.2.12` / `versionCode 23`；`applicationId app.lambert.tasks`；label `ACHE`；minSdk 26 / targetSdk 35。
   - 大小：3901938 字节（约 3.9 MB）；sha256 `439471eb7fb9589a7b1c4668cc72b171986a97dbdd148e37dc1bb9d3d82141cf`。
-  - 签名：`apksigner verify` 通过（v2），证书 SHA-256 `3ccdfb85321f921a08a18ab54f3b0c9ca760a300a53a034afceab9e2bc88a87b`，与发布工作流一致。
+  - 签名与覆盖升级核对（2026-12-23）：
+    - `apksigner verify` 通过（v2 签名）；签名者 DN `CN=ACHE Android Release`，证书 SHA-256 `3ccdfb85321f921a08a18ab54f3b0c9ca760a300a53a034afceab9e2bc88a87b`，与发布工作流校验值及旧版 `ACHE-0.2.9.apk` 完全相同。
+    - 旧版 `downloads/ACHE-0.2.9.apk`：`package app.lambert.tasks`、`versionCode 20`、同一证书 `3ccdfb85…`、label `ACHE`。新版为同一 `applicationId`、同一签名证书、`versionCode 23`（高于 0.2.9 的 20 与 0.2.11 的 22），满足 Android 覆盖安装条件，**可直接覆盖安装，无需卸载、不清除应用数据**。
+    - 0.2.11 等历史正式版由同一发布工作流（要求证书摘要 `3ccdfb85…`）稳定签名构建，具有同一包名与更高版本约束；若设备上安装的是 trial 包 `app.lambert.tasks.trial` 或音频预览包（不同 `applicationId`），属于独立应用，不在此覆盖升级路径内。安装前建议仍保留旧版数据备份。
   - 权限：INTERNET、READ/WRITE_CALENDAR、FOREGROUND_SERVICE、FOREGROUND_SERVICE_MEDIA_PLAYBACK、WAKE_LOCK、ACCESS_NETWORK_STATE，无新增敏感权限。
   - 包内资源：已核对 `assets/mobile/cards.js`、`assets/mobile/cards.css`、`assets/memory-cards-ui.mjs`、`assets/book-cards/data-pm-notes-ch03.json`、`assets/vendor/ts-fsrs-5.4.1/index.mjs` 均在 APK 中。
 - **构建/静态检查**：`assembleDebug` 成功；`lintDebug` 0 error、4 条既有 warning（`SetJavaScriptEnabled`、`DataExtractionRules`、`UnusedResources`、`UsableSpace`）；`BundleStoreTest` 通过（校验 hash、暂存激活、失败启动回滚、中断启动、降级拒绝、不安全 ZIP 路径、不完整包拒绝、数据保留）。

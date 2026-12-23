@@ -34,9 +34,11 @@
 4. ~~验证正常加载和云端 JSON 加载失败两种情况~~（已完成，两种场景均通过）。
 5. 待办：若后续鸿图源数据新增角色/菜单，需先更新 role-menu-data.json 再重新生成内置快照，不能复用旧包；ID 对照见 docs/huge-role-id-map.json。
 
-## 任务：App 三模块同步与 Android 0.2.12（构建完成，待真机验收）
-- 执行者：WorkBuddy。状态：**代码与 APK 构建已完成；安卓手机/vivo Pad 3 真机未验证；未上生产**。
+## 任务：App 三模块同步与 Android 0.2.12（构建成功；真机未验收；PR 未合并）
+- 执行者：WorkBuddy。**三项状态独立记录（2026-12-23）**：① PR #151 = OPEN/MERGEABLE，**未合并**；② Android 0.2.12 **构建成功**（Gradle 稳定签名 + lint + 下载哈希/签名复核）；③ 安卓手机与 vivo Pad 3 **真机通过 = 未验证**，等待用户真机验收，发现问题再针对修复。**不把构建成功等同于真机通过或已合并/发布**；暂不重复构建。
 - 详见 [app-cards-sync-20261221.md](handover/app-cards-sync-20261221.md)。
+- APK 下载：https://github.com/liuchengyin/lambert-ai-os-dashboard/blob/2f92085/downloads/ACHE-0.2.12.apk （直接下载 `.../raw/2f92085/downloads/ACHE-0.2.12.apk`；沙箱内 `raw.githubusercontent.com` 502 时可用 GitHub API raw，见交接文档）。实测下载文件 3901938 字节，完整 SHA-256 `439471eb7fb9589a7b1c4668cc72b171986a97dbdd148e37dc1bb9d3d82141cf` 与构建产物/仓库 `.sha256` 完全一致。
+- 签名覆盖升级：新版 `app.lambert.tasks`、`versionCode 23`、证书 `3ccdfb85…` 与旧版 0.2.9（versionCode 20）完全相同；旧版 0.2.11 也由同一稳定证书构建。满足同包名+同签名+高版本，可直接覆盖安装，无需卸载、不清数据（trial/音频预览包为不同 applicationId，不适用）。
 - 三模块：任务 / 卡片记忆 / 英语听力。移动端 `mobile/` 底部新增「卡片」入口（懒加载 `memory-cards-ui.mjs`，支持一键导入第3章、学习评分、实践作答与切换保留）；任务与听力原功能保留。`memory-cards-ui.mjs` 增加 `{show,hide,active}` 生命周期。
 - APK：**ACHE 0.2.12（versionCode 23）**，仓库 `downloads/ACHE-0.2.12.apk`（3901938 字节，sha256 `439471eb…`，证书 `3ccdfb85…`，label `ACHE`，`app.lambert.tasks`）；`download.html` 已指向 0.2.12；**线上 `https://139.196.254.121/download.html` 未发布**。
 - 构建：`python3 scripts/bundle-android.py` + `gradle -p android --no-daemon :app:assembleDebug :app:lintDebug -PstableSigning`（本机工具链 `.android-toolchain-20261221/`，JDK 17，固定签名备份 `~/.local/share/ache-android-signing/`，口令不入库）；`assembleDebug` 成功、lint 0 error/4 既有 warning、`BundleStoreTest` 通过。
