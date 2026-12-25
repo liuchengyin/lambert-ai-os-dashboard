@@ -73,7 +73,9 @@
       if(names[id])b.title=names[id];
       if(names[id]&&b.dataset.s1Label!==id){
         b.textContent=names[id];b.dataset.s1Label=id;
-        const mark=document.createElement('span');mark.className='s1-nav-icon';mark.setAttribute('aria-hidden','true');mark.textContent=icons[id]||'·';b.prepend(mark);
+        const mark=document.createElement('span');mark.className='s1-nav-icon';mark.setAttribute('aria-hidden','true');mark.textContent=icons[id]||'·';
+        const lab=document.createElement('span');lab.className='s1-nav-label';lab.textContent=names[id];
+        b.textContent='';b.append(mark,lab);
       }
       if(!b.dataset.s1MobileBound){b.dataset.s1MobileBound='1';b.addEventListener('click',()=>{aside.classList.remove('s1-mobile-open');mobile.setAttribute('aria-expanded','false');mobile.textContent='☰ 菜单'})}
     });
@@ -119,4 +121,46 @@
   window.addEventListener('popstate',()=>{const id=fromUrl();restore(valid(id)?id:'home')});
   const requested=fromUrl(),stored=normalize(read()),initial=requested!==null?(valid(requested)?requested:'home'):(valid(stored)?stored:'home');
   writeUrl(initial,false);restore(initial);
+})();
+
+// UI 统一 V1：顶部工具栏页面标题（每页只出现一次）+ 隐藏内容区重复大标题
+(function(){
+  const titleLabels={home:'今日总览',projects:'项目看板',tasks:'任务中心',review:'每日复盘',writing:'每日记录',reading:'每日阅读',english:'英语学习','memory-cards':'记忆卡片',knowledge:'常用链接',logistics:'物流Draw',master:'画Master',settings:'设置'};
+  // 各视图中需要隐藏的重复大标题（内容区标题，已在顶部工具栏显示）
+  const dupTitleSelectors={
+    home:['#home .s1-head h2','#home .s1-head .s1-eyebrow','#home .s1-head p'],
+    projects:['#projects .project-page-head h2'],
+    tasks:['#tasks .task-page-head h2','#tasks .tc-page-head h2','#tasks .tc-eyebrow'],
+    review:['#review .review-toolbar h2','#review .review-toolbar p','#review .review-v6-head .review-v7-title'],
+    writing:['#writing h1','#writing h2'],
+    reading:['#reading h1','#reading h2'],
+    english:['#english h2']
+  };
+  function hideDupTitles(viewId){
+    Object.entries(dupTitleSelectors).forEach(([id,sels])=>{
+      sels.forEach(sel=>{
+        document.querySelectorAll(sel).forEach(el=>{
+          // 仅隐藏当前激活视图内的重复标题
+          if(viewId===id) el.setAttribute('data-ui-hide-title','');
+          else el.removeAttribute('data-ui-hide-title');
+        });
+      });
+    });
+  }
+  function updateTitle(){
+    const active=document.querySelector('.view.activeView');
+    const id=active?active.id:'';
+    const el=document.getElementById('uiPageTitle');
+    if(el) el.textContent=titleLabels[id]||'';
+    hideDupTitles(id);
+    // 自适应日期显示：只在需要按日期操作的页面显示日期（review/writing/reading）
+    const todayEl=document.getElementById('today');
+    if(todayEl) todayEl.hidden=!(['review','writing','reading'].includes(id));
+  }
+  // 观察 activeView 变化
+  const obs=new MutationObserver(updateTitle);
+  obs.observe(document.querySelector('.shell>main'),{attributes:true,subtree:true,attributeFilter:['class']});
+  window.addEventListener('popstate',updateTitle);
+  document.addEventListener('DOMContentLoaded',updateTitle);
+  updateTitle();
 })();

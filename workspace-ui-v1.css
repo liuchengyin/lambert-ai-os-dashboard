@@ -1,0 +1,244 @@
+/* Lambert OS · 工作台 UI 统一 V1（第一阶段：统一外壳）
+   目标：统一字体、颜色、间距、圆角、控件高度；统一导航与顶部工具栏。
+   只做外观与位置整理，不改业务逻辑、不改 DOM ID、不改存储键。 */
+
+/* ---------- 1. 设计变量 ---------- */
+:root{
+  /* 字体 */
+  --ui-font:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  /* 字号四档 24/18/14/12 */
+  --fs-xl:24px;  --lh-xl:32px;
+  --fs-lg:18px;  --lh-lg:26px;
+  --fs-md:14px;  --lh-md:22px;
+  --fs-sm:12px;  --lh-sm:18px;
+  /* 字重只保留 400/500/600 */
+  --fw-regular:400; --fw-medium:500; --fw-semibold:600;
+  /* 颜色 */
+  --ui-bg:#f5f6f8;          /* 页面浅灰底 */
+  --ui-panel:#ffffff;       /* 内容白底 */
+  --ui-panel-soft:#f7f7f9;  /* 浅灰面板 */
+  --ui-line:#e6e7ec;        /* 分割线 */
+  --ui-line-strong:#d8d9e0;
+  --ui-text:#1f2024;
+  --ui-muted:#71717a;
+  --ui-muted2:#a1a1aa;
+  --ui-accent:#5e5ce6;      /* 紫：主按钮、选中、链接 */
+  --ui-accent-soft:#f0efff; /* 浅紫：选中底色 */
+  --ui-success:#2f8a57;     /* 绿：真实成功状态 */
+  --ui-danger:#c64a4a;      /* 红：真实错误状态 */
+  /* 间距 / 圆角 / 尺寸 */
+  --ui-space:16px;
+  --ui-page-pad:24px;
+  --ui-page-pad-narrow:16px;
+  --ui-radius:8px;
+  --ui-radius-sm:6px;
+  --ui-btn-h:36px;
+  --ui-btn-h-sm:28px;
+  --ui-side-w:224px;
+  --ui-side-w-collapsed:64px;
+  --ui-topbar-h:56px;
+}
+
+/* ---------- 2. 字体统一（含表单控件继承） ---------- */
+html,body{font-family:var(--ui-font)!important;font-size:var(--fs-md);line-height:var(--lh-md);color:var(--ui-text);-webkit-font-smoothing:antialiased}
+body{background:var(--ui-bg)!important}
+button,input,select,textarea{
+  font-family:var(--ui-font)!important;font-size:var(--fs-md)!important;line-height:var(--lh-md)!important;
+}
+
+/* 字号四档：标题 / 卡片标题 / 正文 / 辅助 */
+body h1,.page-title,.ui-page-title{font-size:var(--fs-xl)!important;line-height:var(--lh-xl)!important;font-weight:var(--fw-semibold)!important}
+body h2,.card h2,.modal h2{font-size:var(--fs-lg)!important;line-height:var(--lh-lg)!important;font-weight:var(--fw-semibold)!important}
+body h3,.card h3,.section-title{font-size:var(--fs-md)!important;line-height:var(--lh-md)!important;font-weight:var(--fw-semibold)!important}
+body small,.meta,.ui-muted{font-size:var(--fs-sm)!important;line-height:var(--lh-sm)!important;color:var(--ui-muted)!important}
+
+/* ---------- 3. 外壳：左侧导航 ---------- */
+.shell{display:flex!important;min-height:100vh!important}
+html body .shell>aside{
+  width:var(--ui-side-w)!important;flex:0 0 var(--ui-side-w)!important;
+  background:var(--ui-panel-soft)!important;color:var(--ui-text)!important;
+  border-right:1px solid var(--ui-line)!important;
+  padding:16px 12px!important;
+  box-sizing:border-box;
+}
+/* 品牌区：保留 Logo 和名称，删除"个人工作台 · MVP" */
+.lambert-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 12px}
+html body .shell>aside .lambert-brand-icon{width:36px!important;height:36px!important;flex:0 0 36px!important}
+html body .shell>aside .lambert-brand-copy h2{margin:0;font-size:16px!important;line-height:22px!important;font-weight:var(--fw-semibold);color:var(--ui-text)!important}
+.lambert-brand-copy small{display:none!important}
+
+/* 导航项：高 40px，图标 18px，文字 14px，选中浅紫 */
+.s1-nav{display:flex!important;flex-direction:column!important;gap:8px!important;overflow-y:auto;overflow-x:hidden;max-height:calc(100vh - 145px);margin-top:12px!important;padding-bottom:12px}
+.s1-nav .s1-nav-heading{font-size:var(--fs-sm);font-weight:var(--fw-semibold);letter-spacing:0;color:var(--ui-muted);padding:8px 10px 4px}
+.s1-nav .s1-nav-items{display:flex;flex-direction:column;gap:2px}
+html body .shell>aside .s1-nav button[data-v]{
+  display:flex!important;align-items:center;gap:10px!important;text-align:left!important;
+  min-height:40px!important;height:40px!important;padding:0 12px!important;
+  border-radius:var(--ui-radius-sm)!important;
+  font-size:var(--fs-md)!important;font-weight:var(--fw-medium)!important;color:var(--ui-text)!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+html body .shell>aside .s1-nav button[data-v]:hover{background:rgba(94,92,230,.07)!important;color:var(--ui-accent)!important;transform:none!important}
+html body .shell>aside .s1-nav button[data-v].active{background:var(--ui-accent-soft)!important;color:var(--ui-accent)!important;box-shadow:none!important;font-weight:var(--fw-semibold)!important}
+html body .shell>aside .s1-nav .s1-nav-icon{font-size:18px!important;width:20px;display:inline-flex;justify-content:center;color:inherit!important}
+
+/* 侧栏底部：下载和账号从侧栏底部移除（统一移到顶部工具栏） */
+.web-sidebar-account{display:none!important}
+
+/* 折叠：桌面 64px */
+.s1-sidebar-toggle{position:absolute;top:14px;right:8px;width:28px;height:28px;border:1px solid var(--ui-line);border-radius:6px;background:var(--ui-panel);color:var(--ui-muted);font-size:14px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.s1-sidebar-toggle:hover{color:var(--ui-accent);border-color:var(--ui-accent)}
+body.s1-sidebar-collapsed .shell>aside{width:var(--ui-side-w-collapsed)!important;flex-basis:var(--ui-side-w-collapsed)!important;padding:16px 8px!important}
+body.s1-sidebar-collapsed .lambert-brand-copy,
+body.s1-sidebar-collapsed .s1-nav-heading,
+body.s1-sidebar-collapsed .s1-nav button[data-v] .s1-nav-label{display:none!important}
+body.s1-sidebar-collapsed .s1-nav button[data-v]{justify-content:center!important;padding:0!important}
+body.s1-sidebar-collapsed .lambert-brand{justify-content:center}
+
+/* ---------- 4. 外壳：主区域 ---------- */
+.shell>main{
+  margin-left:var(--ui-side-w)!important;width:calc(100% - var(--ui-side-w))!important;
+  padding:var(--ui-page-pad)!important;box-sizing:border-box;
+}
+body.s1-sidebar-collapsed .shell>main{margin-left:var(--ui-side-w-collapsed)!important;width:calc(100% - var(--ui-side-w-collapsed))!important}
+
+/* ---------- 5. 顶部工具栏（56px）：左页面名 · 右 同步/刷新/下载/账号 ---------- */
+/* 用现有 .s1-date-header 作为 toolbar 容器，不新增节点；用 CSS 换序与整理 */
+.s1-date-header{
+  display:flex!important;align-items:center;justify-content:space-between!important;
+  min-height:var(--ui-topbar-h)!important;gap:12px!important;flex-wrap:wrap;
+  margin:0 0 var(--ui-space)!important;
+}
+/* 工具栏左侧：页面名（#today 承载当前日期，移入工具栏区域左侧但平时只显示页面名） */
+.s1-date-header .ui-topbar-title{
+  font-size:var(--fs-lg);line-height:var(--lh-lg);font-weight:var(--fw-semibold);color:var(--ui-text);margin-right:auto;
+}
+.s1-date-header .workspace-refresh-controls{order:3;display:flex;align-items:center;gap:8px}
+#workspaceRefreshButton{height:var(--ui-btn-h-sm)!important;padding:0 12px!important;border:1px solid var(--ui-line)!important;border-radius:var(--ui-radius-sm)!important;background:var(--ui-panel)!important;color:var(--ui-text)!important;font-size:var(--fs-sm)!important;line-height:1!important;cursor:pointer}
+#workspaceRefreshButton:hover{border-color:var(--ui-accent);color:var(--ui-accent)}
+#workspaceRefreshStatus{font-size:var(--fs-sm)!important;color:var(--ui-muted)!important;max-width:280px}
+/* 顶部工具栏的账号/下载/同步：来自共享同步模块注入 */
+.ui-topbar-actions{display:flex;align-items:center;gap:8px;order:2}
+
+/* 全局同步状态：只显示一次 */
+.workspace-sync-state{
+  display:inline-flex!important;align-items:center;gap:6px;
+  height:var(--ui-btn-h-sm)!important;padding:0 10px!important;border-radius:var(--ui-radius-sm)!important;
+  font-size:var(--fs-sm)!important;color:var(--ui-muted)!important;background:transparent;border:1px solid transparent
+}
+.workspace-sync-state:not(:disabled){cursor:pointer}
+.workspace-sync-state:hover{color:var(--ui-accent);border-color:var(--ui-line)}
+
+/* ---------- 6. 内容区通用：卡片 / 按钮 / 空状态 ---------- */
+.shell>main .card{
+  background:var(--ui-panel)!important;border:1px solid var(--ui-line)!important;
+  border-radius:var(--ui-radius)!important;padding:var(--ui-space)!important;box-shadow:none!important;
+}
+.shell>main .card+.card{margin-top:var(--ui-space)}
+
+/* 按钮统一高 36px（紧凑 28px），无渐变 */
+.shell>main button:not(.s1-nav button):not(#s1SidebarToggle):not(.task-filter):not(.task-view-tab),
+.shell>main .btn,
+.shell>main a.btn{
+  min-height:var(--ui-btn-h);border-radius:var(--ui-radius-sm);font-size:var(--fs-md);font-weight:var(--fw-medium);
+}
+.shell>main .task-primary-btn,.shell>main .primary-btn{
+  background:var(--ui-accent)!important;border:1px solid var(--ui-accent)!important;color:#fff!important;
+  background-image:none!important;
+}
+.shell>main .task-primary-btn:hover,.shell>main .primary-btn:hover{background:#4f4dd6!important}
+
+/* 键盘焦点清晰可见 */
+.shell>main button:focus-visible,.shell>main a:focus-visible,.shell>main input:focus-visible,
+.shell>main select:focus-visible,.shell>main textarea:focus-visible,
+.s1-nav button:focus-visible,.s1-sidebar-toggle:focus-visible{
+  outline:2px solid var(--ui-accent);outline-offset:2px;
+}
+
+/* ---------- 7. 页面标题去重：内容区不再重复大标题 ---------- */
+/* 由 sprint1-navigation.js 给内容区的重复标题加 data-ui-hide-title；这里统一隐藏 */
+[data-ui-hide-title]{display:none!important}
+
+/* ---------- 8. 窄屏适配 ---------- */
+@media(max-width:1060px){
+  .shell>main{padding:var(--ui-page-pad-narrow)!important}
+}
+@media(max-width:680px){
+  .shell{display:block!important}
+  .shell>aside{position:static!important;width:100%!important;flex-basis:auto!important;height:auto!important;border-right:0!important;border-bottom:1px solid var(--ui-line)!important;padding:12px 12px!important}
+  .shell>main{margin-left:0!important;width:100%!important;padding:var(--ui-page-pad-narrow)!important}
+  .s1-nav{flex-direction:row!important;overflow-x:auto!important;max-height:none!important;margin-top:10px!important;gap:10px!important}
+  .s1-nav .s1-nav-group{min-width:max-content}
+  .s1-nav .s1-nav-items{flex-direction:row!important}
+  .s1-nav button[data-v]{min-height:36px!important;height:36px!important}
+  .s1-sidebar-toggle{display:none}
+}
+
+/* ---------- 9. 减少动态效果 ---------- */
+@media(prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}
+
+/* ---------- 10. 顶部工具栏细节（补充） ---------- */
+.s1-date-header .ui-topbar-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;order:1;margin-right:auto}
+.s1-date-header .ui-topbar-date{order:2}
+.s1-date-header .ui-topbar-actions{order:3}
+.s1-date-header .workspace-refresh-controls{order:4}
+.s1-date-header .ui-topbar-date[hidden]{display:none!important}
+.s1-date-header .ui-topbar-date{font-size:var(--fs-sm);color:var(--ui-muted);white-space:nowrap}
+.ui-topbar-actions .app-download-entry{
+  display:inline-flex;align-items:center;gap:4px;height:var(--ui-btn-h-sm);padding:0 10px;
+  border:1px solid var(--ui-line);border-radius:var(--ui-radius-sm);background:var(--ui-panel);
+  color:var(--ui-text);font-size:var(--fs-sm);text-decoration:none;line-height:1;white-space:nowrap;
+}
+.ui-topbar-actions .app-download-entry:hover{border-color:var(--ui-accent);color:var(--ui-accent)}
+.ui-topbar-actions #lambertAccountButton{
+  height:var(--ui-btn-h-sm)!important;min-height:var(--ui-btn-h-sm)!important;padding:0 12px!important;
+  border:1px solid var(--ui-line)!important;border-radius:var(--ui-radius-sm)!important;
+  background:var(--ui-panel)!important;color:var(--ui-text)!important;font-size:var(--fs-sm)!important;
+  white-space:nowrap;
+}
+.ui-topbar-actions #lambertAccountButton:hover{border-color:var(--ui-accent);color:var(--ui-accent)}
+.ui-topbar-actions #lambertCloudStatus{font-size:var(--fs-sm);color:var(--ui-muted);white-space:nowrap}
+/* 账号按钮原 ::before 图标（来自 web-home.css 的侧栏样式）在工具栏中收紧 */
+.ui-topbar-actions #lambertAccountButton::before{display:none!important}
+
+/* 取消整页渐变 / 大面积紫色 / 装饰阴影（取消 workspace-glass-v1 的渐变底） */
+html body #home,html body #projects,html body #tasks,html body #review,html body #writing,html body #reading{
+  background:transparent!important;background-image:none!important;padding:0!important;min-height:0!important;border-radius:0!important;
+}
+html body #home:before,html body #projects:before,html body #tasks:before,html body #review:before,html body #writing:before,html body #reading:before{content:none!important;display:none!important}
+#home .s1-panel,#home .s1-metric,#home .s1-metric.s1-alert,
+#projects .project-metric,#projects .project-col,
+#tasks .task-v5-toolbar,#tasks .task-v5-col,
+#review .review-v6-card,#review .review-v6-history,
+#reading .reading-stable-workspace>*{
+  background:var(--ui-panel)!important;border:1px solid var(--ui-line)!important;border-radius:var(--ui-radius)!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+#home .s1-primary{background:var(--ui-accent)!important;background-image:none!important;border-radius:var(--ui-radius-sm)!important;box-shadow:none!important;font-size:var(--fs-md)!important;font-weight:var(--fw-medium)!important;min-height:var(--ui-btn-h)!important;padding:0 16px!important}
+#home .s1-review-button{background:var(--ui-panel)!important;background-image:none!important;border:1px solid var(--ui-line)!important;border-radius:var(--ui-radius-sm)!important;color:var(--ui-text)!important;font-size:var(--fs-md)!important;font-weight:var(--fw-medium)!important;padding:10px 14px!important;box-shadow:none!important}
+#home .s1-eyebrow,#home .s1-kicker{display:none!important}
+#home .s1-head h2{font-size:var(--fs-xl)!important;line-height:var(--lh-xl)!important;font-weight:var(--fw-semibold)!important;margin:0 0 4px!important;letter-spacing:0}
+#home .s1-head p{font-size:var(--fs-sm)!important;color:var(--ui-muted)!important;margin:0}
+#home .s1-metric{padding:14px 16px!important}
+#home .s1-metric strong{font-size:var(--fs-xl)!important;line-height:var(--lh-xl)!important;font-weight:var(--fw-semibold)!important;letter-spacing:0}
+#home .s1-metric span,#home .s1-metric small{font-size:var(--fs-sm)!important;color:var(--ui-muted)!important}
+#home .s1-metric .s1-review-stat{font-size:var(--fs-lg)!important;line-height:var(--lh-lg)!important}
+#home .s1-task{background:var(--ui-panel-soft)!important;border:1px solid var(--ui-line)!important;border-radius:var(--ui-radius-sm)!important}
+#home .s1-task:hover{background:var(--ui-accent-soft)!important}
+#home .s1-empty{padding:14px 8px!important;font-size:var(--fs-sm)!important}
+#home .s1-panel-title h3{font-size:var(--fs-md)!important;line-height:var(--lh-md)!important;font-weight:var(--fw-semibold)!important;margin:0!important}
+#home .s1-panel-title p{font-size:var(--fs-sm)!important;color:var(--ui-muted)!important}
+#home .s1-panel{padding:var(--ui-space)!important}
+#home .s1-metrics{gap:12px;margin-bottom:12px}
+#home .s1-main{gap:12px}
+
+/* 减少大圆角与阴影：统一圆角 8px */
+.card,.s1-panel,.s1-metric,.project-card,.task-v5-card,.knowledge-link-card,.review-v6-card,.ai-daily-card,.ai-chat-panel{
+  border-radius:var(--ui-radius)!important;box-shadow:none!important;
+}
+
+
+/* 同步状态全局只显示一次：隐藏账号模块里的重复 cloudStatus 文本（保留元素以免逻辑报错） */
+.ui-topbar-actions #lambertCloudStatus{display:none!important}

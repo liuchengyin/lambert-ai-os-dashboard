@@ -84,3 +84,9 @@
 - 旧根地址 ?view=ai-studio 现在回首页，导航不再恢复已隐藏的 ai-studio 视图。
 - Node VM 功能测试通过：同步/本地模式刷新、等待同步、离线/错误/冲突阻断、未保存阅读笔记和打开的窗口保护、账号切换保护、旧接口兼容、旧视图归首页。Playwright 测试脚本已提供，但本轮工作区浏览器运行依赖不可用，没有将其记为通过。
 - 真实用户浏览器验收：用带 _refresh 的新链接加载到按钮；实际点击后先同步，再导航到新的 _refresh 时间戳地址，按钮恢复可用，状态为空，线上工作室侧栏隐藏仍生效。已部署仅阿里云，未改 Vercel/Netlify。
+
+## 任务：工作台 UI 统一优化 V1（进行中）
+- 执行者：WorkBuddy。分支 `fix/workspace-ui-unify-20261225`（基于线上基线 `fix/workspace-refresh-20261225` @ c7fd0d8）。
+- 第一阶段（统一外壳）本地完成、未部署（SSH 不可用）。见 [workspace-ui-unify-20261225.md](handover/workspace-ui-unify-20261225.md)。
+- 改动：index.html、sprint1-navigation.js、新增 workspace-ui-v1.css。
+- 约束：只部署阿里云、不以 main 覆盖、不改库/不删数据/不改业务逻辑。
