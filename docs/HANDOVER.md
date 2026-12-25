@@ -68,3 +68,9 @@
 - 已实现 EPUB 导入、正文阅读、章节进度和云存储兼容；Chromium 专项与 PGlite 增量迁移测试通过。旧 PDF 回归脚本末尾被基线已有物流模块错误阻断，原分支复现。2026-12-25 13:38 阿里云最小部署完成，Supabase EPUB 迁移完成；原书保留，线上已有 file_ready=true 的 EPUB。
 - 本地代码提交 36ea7e2；此前远端推送被自动审批拒绝；用户随后回复“发”明确授权上传。本轮已通过 GitHub 连接器推送，远端代码提交 1955e749f57c83afba6ad987c08ba089ee2c15d1；PR #152：https://github.com/liuchengyin/lambert-ai-os-dashboard/pull/152 ，目标 feat/web-book-cards-20261219。PR 未合并；阿里云独立最小部署已完成，来源 bf4acd042d6b285a2409acb468b65e2033fb6019。
 - 详细结果见 docs/handover/reading-epub-20261225.md。
+
+## 隐藏 AI 接班工作室入口（2026-12-25，已部署）
+- 用户要求隐藏截图标注的侧栏入口。只在 index.html 加入具名样式 lambert-hide-ai-studio-nav，隐藏侧栏 data-v=ai-studio 按钮；保留工作室代码、服务及全部数据。
+- 线上 /var/www/lambert/index.html 原位补丁，未整站覆盖。备份 /home/admin/lambert-deploy/backups/hide-ai-studio-20261225T083144Z/index.html。命令 t-sh0774vr736ojr4 首次补丁成功；随后增强 CSS 选择器优先级的命令 t-sh0774vuxnfrh1c 执行成功。
+- 浏览器实际打开首页，其他菜单保留，AI 接班工作室入口不可见、不占布局位置；DOM 检查 hidden=true、patchPresent=true。旧直达链接仍保留，本任务不关闭服务。
+- 恢复：移除 index.html 内 id=lambert-hide-ai-studio-nav 的 style 标签即可。无需清空或迁移数据库。仅阿里云发布。
