@@ -16,12 +16,17 @@
    button.disabled=true;button.textContent='正在同步…';status.textContent='';
    try{
     const account=window.LambertAccount;
-    if(typeof account?.syncNow!=='function')throw Error('账户服务尚未就绪，请稍后再试');
+    const sync=async()=>{
+     if(typeof account?.syncNow==='function')return account.syncNow();
+     if(!owner&&account?.statusDetail?.().phase==='local')return {phase:'local'};
+     if(typeof account?.prepareCloudAction==='function'){await account.prepareCloudAction();return {phase:'synced'};}
+     throw Error('账户服务尚未就绪，请稍后再试');
+    };
     const owner=window.LambertData?.syncInfo?.().active;
     const deadline=Date.now()+12000;
     let detail;
     do{
-     detail=await account.syncNow();
+     detail=await sync();
      if(!['saving','syncing','waiting','pending'].includes(detail?.phase))break;
      if(Date.now()>=deadline)throw Error('同步尚未完成，请稍后重试；本机数据已保留');
      await new Promise(resolve=>setTimeout(resolve,250));

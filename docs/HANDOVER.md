@@ -75,6 +75,12 @@
 - 浏览器实际打开首页，其他菜单保留，AI 接班工作室入口不可见、不占布局位置；DOM 检查 hidden=true、patchPresent=true。旧直达链接仍保留，本任务不关闭服务。
 - 恢复：移除 index.html 内 id=lambert-hide-ai-studio-nav 的 style 标签即可。无需清空或迁移数据库。仅阿里云发布。
 
-## 刷新工作台按钮（2026-12-25，进行中）
+## 刷新工作台按钮（2026-12-25，阿里云已部署）
 - 用户要求增加刷新按钮，解决旧 AI 工作室地址与旧页面显示。工作分支 fix/workspace-refresh-20261225。
 - 范围：顶部按钮，先同步已保存数据再重载；编辑中窗口/未保存阅读笔记/同步失败/冲突时阻止刷新；旧 ai-studio 视图回首页。仅阿里云增量部署，不清数据。
+
+- 实际发布：2026-12-25 16:40 起，命令 t-sh0774wjd4hrcow 成功；备份 /home/admin/lambert-deploy/backups/workspace-refresh-20261225T084032Z。只替换 workspace-refresh.js、原位修改 index.html 及 sprint1-navigation.js，保留其他线上差异。
+- 线上账号模块缺少 syncNow，已兼容其现有 prepareCloudAction 同步接口；不修改账号模块和数据库，异常时不刷新。入口资源版本 workspace-refresh.js?v=20261225-refresh2，导航版本 20261225-refresh1。
+- 旧根地址 ?view=ai-studio 现在回首页，导航不再恢复已隐藏的 ai-studio 视图。
+- Node VM 功能测试通过：同步/本地模式刷新、等待同步、离线/错误/冲突阻断、未保存阅读笔记和打开的窗口保护、账号切换保护、旧接口兼容、旧视图归首页。Playwright 测试脚本已提供，但本轮工作区浏览器运行依赖不可用，没有将其记为通过。
+- 真实用户浏览器验收：用带 _refresh 的新链接加载到按钮；实际点击后先同步，再导航到新的 _refresh 时间戳地址，按钮恢复可用，状态为空，线上工作室侧栏隐藏仍生效。已部署仅阿里云，未改 Vercel/Netlify。

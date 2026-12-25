@@ -2,7 +2,7 @@ import {chromium} from 'playwright';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const source=await readFile(new URL('../workspace-refresh.js',import.meta.url),'utf8');
-const browser=await chromium.launch({args:['--no-sandbox']});
+const browser=await chromium.launch({executablePath:process.env.TEST_CHROMIUM_EXECUTABLE_PATH,args:['--no-sandbox']});
 try{
  for(const phase of ['synced','conflict','pending','local']){
   const page=await browser.newPage();
