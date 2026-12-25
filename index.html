@@ -65,7 +65,8 @@ html:not([data-lambert-boot]) #lambertStartup{display:none}
 <link rel="stylesheet" href="logistics-draw-compact.css?v=compact-footer-20261031">
 <link rel="stylesheet" href="master-page-v2.css?v=master-files-v2-1">
 <link rel="stylesheet" href="english-audio-v2.css?v=20261024-v21">
-<link rel="stylesheet" data-lambert-account href="shared-sync/account.css"><style id="lambert-hide-ai-studio-nav">html body .shell>aside nav#s1PrimaryNav .s1-nav-group .s1-nav-items>button.s1-ai-room-link[data-v="ai-studio"]{display:none!important}</style>
+<link rel="stylesheet" data-lambert-account href="shared-sync/account.css">
+<link rel="stylesheet" href="workspace-ui-v1.css?v=20261225-ui1"><style id="lambert-hide-ai-studio-nav">html body .shell>aside nav#s1PrimaryNav .s1-nav-group .s1-nav-items>button.s1-ai-room-link[data-v="ai-studio"]{display:none!important}</style>
 <style id="workspace-refresh-style">.s1-date-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.workspace-refresh-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#workspaceRefreshButton{border:1px solid #d9d3e6;border-radius:9px;background:#fff;color:#655081;padding:8px 12px;font:inherit;cursor:pointer}#workspaceRefreshButton:disabled{opacity:.6;cursor:wait}#workspaceRefreshStatus{font-size:12px;color:#706578;max-width:350px}</style>
 <script defer src="workspace-refresh.js?v=20261225-refresh2"></script>
 </head>
@@ -75,7 +76,7 @@ html:not([data-lambert-boot]) #lambertStartup{display:none}
 <aside>
 <div class="lambert-brand">
   <img class="lambert-brand-icon" src="brand/logo-mark.svg?v=purple-white-1" alt="Lambert AI OS 标志" width="44" height="44">
-  <div class="lambert-brand-copy"><h2>Lambert AI OS</h2><small>个人工作台 · MVP</small></div>
+  <div class="lambert-brand-copy"><h2>Lambert AI OS</h2></div>
 </div>
 <nav>
 <button data-v="home" class="active">总览</button>
@@ -87,10 +88,9 @@ html:not([data-lambert-boot]) #lambertStartup{display:none}
 <button data-v="master">画Master</button>
 <button data-v="settings">链接设置</button>
 </nav>
-<div class="web-sidebar-account"><a class="app-download-entry" href="download.html" title="下载 Android App"><span aria-hidden="true">↓</span><span class="app-download-label">下载 App</span></a><button id="lambertAccountButton" type="button">登录</button><span id="lambertCloudStatus" role="status" aria-live="polite"></span></div>
 </aside>
-<main><button id="workspaceSyncState" class="workspace-sync-state" type="button" aria-live="polite" disabled>同步状态读取中…</button>
-<header class="s1-date-header"><div id="today"></div></header>
+<main>
+<header class="s1-date-header"><span class="ui-topbar-title" id="uiPageTitle"></span><div id="today" class="ui-topbar-date" hidden></div><div class="ui-topbar-actions"><button id="workspaceSyncState" class="workspace-sync-state" type="button" aria-live="polite" disabled>同步状态读取中…</button><a class="app-download-entry" href="download.html" title="下载 Android App"><span aria-hidden="true">↓</span><span class="app-download-label">下载 App</span></a><button id="lambertAccountButton" type="button">登录</button><span id="lambertCloudStatus" role="status" aria-live="polite"></span></div></header>
 
 <section id="home" class="view activeView">
 <div class="grid3">
