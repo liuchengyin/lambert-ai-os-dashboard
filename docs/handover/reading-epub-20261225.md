@@ -27,7 +27,7 @@
 
 ## 发布与接班
 
-本地提交：`36ea7e2`。远端推送被自动审批拒绝：本轮未明确授权向 GitHub 上传工作区代码，且命令关闭了 TLS 校验。没有改用其他工具绕过。PR 未创建，未合并、未部署、未执行生产数据库变更。用户随后回复“发”，已明确授权推送和创建 PR。本轮通过 GitHub 连接器安全同步；服务器部署和生产数据库变更仍未执行。
+本地提交：`36ea7e2`。远端推送被自动审批拒绝：本轮未明确授权向 GitHub 上传工作区代码，且命令关闭了 TLS 校验。没有改用其他工具绕过。该状态已解除，详见下文最新结果。用户随后回复“发”，已明确授权推送和创建 PR。本轮已通过 GitHub 连接器安全同步：远端代码提交 `1955e749f57c83afba6ad987c08ba089ee2c15d1`，PR #152：https://github.com/liuchengyin/lambert-ai-os-dashboard/pull/152 ，目标分支 `feat/web-book-cards-20261219`。未合并、未部署、未执行生产数据库变更。
 
 1. 先核对线上阅读相关文件及版本，保留其他功能。main 不是线上完整版本，禁止整站覆盖。
 2. 先执行 `supabase/migrations/20261225040000_reading_epub.sql`：旧数据库 object_path 检查和 lambert-books bucket MIME 都只允许 PDF；不执行时 EPUB 本地可读，上传会失败，本机副本保留。
