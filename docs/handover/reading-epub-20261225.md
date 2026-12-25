@@ -34,3 +34,18 @@
 3. 备份并最小部署上述阅读代码及 vendor/fflate-0.8.2。入口 index.html / project-v4.js 应只整合版本号变动，避免覆盖线上其他功能。
 4. 验收原 PDF、EPUB 导入/翻章/续读/笔记，以及真实账号第二设备下载和进度恢复。
 5. 数据库迁移为扩展兼容，保留原 PDF。回滚前端前应保留 EPUB 文件与记录，不删数据；旧前端不能阅读 EPUB。
+
+## 2026-12-25 阿里云实际发布结果
+
+- 用户已授权“上线”，并限定“仅阿里云”。未向 Vercel / Netlify 发布，未重建 APK，PR #152 保持未合并。
+- 通过用户已登录的阿里云控制台命令助手部署，实例 Ubuntu-tsfb（公网 139.196.254.121），实际 web 根目录 /var/www/lambert。没有新增 SSH 密钥、权限或修改服务器认证。
+- 发布来源：bf4acd042d6b285a2409acb468b65e2033fb6019；版本参数 20261225-epub1。首次 raw.githubusercontent.com 下载被连接重置，在线文件尚未变动；改用 GitHub 官方 Contents API，通过 HTTPS 下载固定提交文件并逐一验证 SHA-256，随后发布成功。
+- 命令执行 t-sh0774ga5qztam8，2026-12-25 13:38:23（北京时间）结束，ExitCode 0。
+- 备份：/home/admin/lambert-deploy/backups/epub-20261225T053817Z（manifest.json 记录原有/新增文件）。暂存来源：/home/admin/lambert-deploy/releases/epub-20261225T053817Z/stage。备份保留，不删数据。
+- 实际更新 8 个阅读/依赖文件；index.html 和 project-v4.js 只在当前线上版本内替换对应阅读入口版本参数，保留线上其他差异。发布前 4 个阅读核心文件哈希与基线逐一匹配，发布后 10 个文件与暂存产物逐一相同，Node 语法检查通过。没有重启 Nginx/API。
+- Supabase 项目 igfnaixnglgoftxmfnhk 已 apply_migration(name=reading_epub) 成功。迁移前/后原书籍总数均为 1、进度聚合均为 33；RLS 仍启用，bucket 仍为私有、50 MB，新增 EPUB MIME 与合法 owner/id.epub 路径支持。
+- 真实浏览器刷新后 input.accept 为 application/pdf,.pdf,application/epub+zip,.epub，project-v4.js / reading-v2.js / reading-v2.css 均加载 20261225-epub1。原 PDF 实际打开 33/330 页，canvas 渲染正常。
+- 线上验收样例下载工具两次超时，未通过代理浏览器完成样例导入/章节续读整套操作，不声称该整套线上验收通过。随后只读数据库核验发现真实新增 EPUB 1 本，file_ready=true，原 PDF 仍 1 本；已证实真实上传完成，未读取用户书籍正文。后来页面出现用户操作后的新状态，不回写旧进度。
+- 两个临时验收文件 __epub-check-20261225.epub / .html 已从公开 web 根目录移动到上述备份的 test-fixture 子目录；清理命令执行成功。没有添加或清除用户书架数据。
+- 工作区 HTTPS 请求发现 IP 证书域名不匹配，因此不能声称全网 TLS 正常；本次未关闭生产 TLS 校验，部署经阿里云控制台完成。
+- 回滚方式：依据备份 manifest.json 只恢复被本次替换的文件，新增阅读器与依赖按 manifest 移出 web 根目录；保留数据库扩展与 EPUB 记录，禁止删除用户数据。

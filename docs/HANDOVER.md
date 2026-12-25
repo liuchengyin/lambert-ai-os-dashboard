@@ -62,9 +62,9 @@
 ## 后续任务记录模板
 任务目标 / 执行者 / 分支与提交 / 当前步骤（进行中或完成） / 修改文件 / 实际测试 / 部署状态 / 阻塞 / 下一步。
 
-## EPUB 阅读支持（2026-12-25，Codex，开发完成）
+## EPUB 阅读支持（2026-12-25，Codex，阿里云已部署）
 - 分支：fix/web-reading-epub-20261225，基于 feat/web-book-cards-20261219 @ 2f83024。
 - 范围：书架导入、EPUB 正文章节阅读、章节进度、云存储兼容；保留 PDF 和笔记。
-- 已实现 EPUB 导入、正文阅读、章节进度和云存储兼容；Chromium 专项与 PGlite 增量迁移测试通过。旧 PDF 回归脚本末尾被基线已有物流模块错误阻断，原分支复现。未部署、未执行生产迁移。
-- 本地代码提交 36ea7e2；此前远端推送被自动审批拒绝；用户随后回复“发”明确授权上传。本轮已通过 GitHub 连接器推送，远端代码提交 1955e749f57c83afba6ad987c08ba089ee2c15d1；PR #152：https://github.com/liuchengyin/lambert-ai-os-dashboard/pull/152 ，目标 feat/web-book-cards-20261219。未合并、未部署。
+- 已实现 EPUB 导入、正文阅读、章节进度和云存储兼容；Chromium 专项与 PGlite 增量迁移测试通过。旧 PDF 回归脚本末尾被基线已有物流模块错误阻断，原分支复现。2026-12-25 13:38 阿里云最小部署完成，Supabase EPUB 迁移完成；原书保留，线上已有 file_ready=true 的 EPUB。
+- 本地代码提交 36ea7e2；此前远端推送被自动审批拒绝；用户随后回复“发”明确授权上传。本轮已通过 GitHub 连接器推送，远端代码提交 1955e749f57c83afba6ad987c08ba089ee2c15d1；PR #152：https://github.com/liuchengyin/lambert-ai-os-dashboard/pull/152 ，目标 feat/web-book-cards-20261219。PR 未合并；阿里云独立最小部署已完成，来源 bf4acd042d6b285a2409acb468b65e2033fb6019。
 - 详细结果见 docs/handover/reading-epub-20261225.md。
