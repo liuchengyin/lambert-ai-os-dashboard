@@ -1,3 +1,5 @@
+import {readEpub} from '../reading-epub.mjs';
+export const bookFormat=row=>row.format||(/\.epub$/i.test(row.object_path||row.blob?.name||'')?'epub':'pdf');
 // Separate owner-scoped binary cache: no rewrites of existing notes or task stores.
 export const LIMIT=7;
 export const MAX_BYTES=50*1024*1024;
@@ -14,9 +16,11 @@ export function createBookStore({owner=window.LambertPrivateStorage,cloud=()=>wi
  const context=async()=>{assert();const c=await cloud();assert();if(c.userId!==ownerId)throw Error('账户已变化，请重新打开页面');return c;};
  const result=async p=>{const r=await p;assert();if(r.error)throw r.error;return r.data;};
  async function add(file){
-  if(!/\.pdf$/i.test(file.name)||file.size>MAX_BYTES||!file.size)throw Error('请选择 50 MB 以内的 PDF 文件');
-  if(new TextDecoder().decode(await file.slice(0,5).arrayBuffer())!=='%PDF-')throw Error('文件不是有效 PDF');
-  const row={id:crypto.randomUUID(),title:file.name.replace(/\.pdf$/i,'').slice(0,200),page:1,blob:file,sync:'local',created_at:new Date().toISOString()};
+  const format=/\.epub$/i.test(file.name)?'epub':'pdf';
+  if(!/\.(pdf|epub)$/i.test(file.name)||file.size>MAX_BYTES||!file.size)throw Error('请选择 50 MB 以内的 PDF 或 EPUB 文件');
+  if(format==='epub')await readEpub(file);
+  if(format==='pdf'&&new TextDecoder().decode(await file.slice(0,5).arrayBuffer())!=='%PDF-')throw Error('文件不是有效 PDF');
+  const row={id:crypto.randomUUID(),format,title:file.name.replace(/\.(pdf|epub)$/i,'').slice(0,200),page:1,blob:file,sync:'local',created_at:new Date().toISOString()};
   await tx('readwrite',(s,done,t)=>{s.getAll().onsuccess=e=>{const used=new Set(e.target.result.map(b=>b.slot));row.slot=Array.from({length:LIMIT},(_,i)=>i).find(i=>!used.has(i));if(row.slot===undefined){t.abort();return;}s.add(row);done(row);};});return row;
  }
  async function upload(id){
@@ -28,13 +32,13 @@ export function createBookStore({owner=window.LambertPrivateStorage,cloud=()=>wi
   if(!record){
    const used=new Set(remote.map(b=>b.slot));const slot=Array.from({length:LIMIT},(_,i)=>i).find(i=>!used.has(i));
    if(slot===undefined)throw Error('云端书架已满 7 本，请先移除一本');
-   record={user_id:userId,id:row.id,slot,title:row.title,page:row.page,object_path:`${userId}/${id}.pdf`};
+   record={user_id:userId,id:row.id,slot,title:row.title,page:row.page,object_path:`${userId}/${id}.${bookFormat(row)}`};
    await result(client.from('lambert_books').insert(record));
   }
   // Existing reservations are retried without replacing any remote file.
   await put({...row,...record,sync:'local'});
   const download=await client.storage.from('lambert-books').download(record.object_path);assert();
-  if(download.error)await result(client.storage.from('lambert-books').upload(record.object_path,row.blob,{contentType:'application/pdf',upsert:false}));
+  if(download.error)await result(client.storage.from('lambert-books').upload(record.object_path,row.blob,{contentType:bookFormat(row)==='epub'?'application/epub+zip':'application/pdf',upsert:false}));
   await result(client.from('lambert_books').update({file_ready:true}).eq('user_id',userId).eq('id',id));
   row={...row,...record,file_ready:true,sync:'cloud'};await put(row);return row;
  }

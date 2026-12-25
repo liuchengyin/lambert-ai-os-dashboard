@@ -2,9 +2,9 @@ name: PDF reading modes regression
 on:
   push:
     branches: [feat/web-reading-modes-20261031, fix/web-reading-fill-height-20261101]
-    paths: ['reading-v2.css','project-v4.js','reading-pdf-viewer.mjs','reading-bookshelf.mjs','tests/reading-pdf-modes.mjs','tests/reading-bookshelf.mjs','.github/workflows/reading-modes-ci.yml']
+    paths: ['reading-v2.css','project-v4.js','reading-pdf-viewer.mjs','reading-bookshelf.mjs','tests/reading-pdf-modes.mjs','tests/reading-bookshelf.mjs','reading-epub.mjs','shared-sync/book-store.mjs','tests/reading-epub.mjs','tests/reading-epub-migration.mjs','supabase/migrations/20261225040000_reading_epub.sql','vendor/fflate-0.8.2/**','.github/workflows/reading-modes-ci.yml']
   pull_request:
-    paths: ['reading-v2.css','project-v4.js','reading-pdf-viewer.mjs','reading-bookshelf.mjs','tests/reading-pdf-modes.mjs','tests/reading-bookshelf.mjs','.github/workflows/reading-modes-ci.yml']
+    paths: ['reading-v2.css','project-v4.js','reading-pdf-viewer.mjs','reading-bookshelf.mjs','tests/reading-pdf-modes.mjs','tests/reading-bookshelf.mjs','reading-epub.mjs','shared-sync/book-store.mjs','tests/reading-epub.mjs','tests/reading-epub-migration.mjs','supabase/migrations/20261225040000_reading_epub.sql','vendor/fflate-0.8.2/**','.github/workflows/reading-modes-ci.yml']
 permissions:
   contents: read
 jobs:
@@ -28,7 +28,10 @@ jobs:
         run: |
           node --check reading-pdf-viewer.mjs
           node --check reading-bookshelf.mjs
+          node --check reading-epub.mjs
+          node tests/reading-epub-migration.mjs
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/reading-modes-http.log 2>&1 &
           TEST_BASE_URL=http://127.0.0.1:8765 node tests/reading-pdf-modes.mjs
           TEST_BASE_URL=http://127.0.0.1:8765 node tests/reading-bookshelf.mjs
+          TEST_BASE_URL=http://127.0.0.1:8765 node tests/reading-epub.mjs
           TEST_BASE_URL=http://127.0.0.1:8765/ node tests/reading-dual-tab.mjs

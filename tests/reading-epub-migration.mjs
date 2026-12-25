@@ -1,0 +1,17 @@
+import {PGlite} from '@electric-sql/pglite';
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const db=new PGlite();
+await db.exec(`create schema public_test; create schema storage;
+create table public.lambert_books(user_id uuid,id uuid,slot smallint,title text,page integer default 1,object_path text,check(object_path=user_id::text||'/'||id::text||'.pdf'));
+create table storage.buckets(id text primary key,allowed_mime_types text[]);
+insert into storage.buckets values('lambert-books',array['application/pdf']);
+insert into public.lambert_books values('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222',0,'existing PDF',4,'11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.pdf');`);
+const sql=await readFile(new URL('../supabase/migrations/20261225040000_reading_epub.sql',import.meta.url),'utf8');
+await db.exec(sql);
+assert.equal((await db.query('select page from public.lambert_books')).rows[0].page,4);
+await db.exec(`insert into public.lambert_books values('11111111-1111-4111-8111-111111111111','33333333-3333-4333-8333-333333333333',1,'EPUB',2,'11111111-1111-4111-8111-111111111111/33333333-3333-4333-8333-333333333333.epub');`);
+await assert.rejects(db.exec(`insert into public.lambert_books(user_id,id,object_path) values('11111111-1111-4111-8111-111111111111','44444444-4444-4444-8444-444444444444','someone-else/book.epub');`));
+assert.deepEqual((await db.query("select allowed_mime_types from storage.buckets where id='lambert-books'")).rows[0].allowed_mime_types,['application/pdf','application/epub+zip']);
+await db.exec(sql);assert.equal((await db.query('select count(*)::int as count from public.lambert_books')).rows[0].count,2);
+await db.close();console.log('PASS migration retains PDF/progress, accepts EPUB, rejects foreign paths, updates MIME, reruns safely');
