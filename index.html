@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN" data-lambert-boot="loading">
 <head>
-<meta charset="utf-8"><script>if(new URLSearchParams(location.search).get("view")==="ai-studio")location.replace("/ai-studio.html");</script><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><script>if(new URLSearchParams(location.search).get("view")==="ai-studio")location.replace("/?view=home");</script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lambert AI OS</title>
 <style>
 html[data-lambert-boot] .shell{visibility:hidden!important}
@@ -66,6 +66,8 @@ html:not([data-lambert-boot]) #lambertStartup{display:none}
 <link rel="stylesheet" href="master-page-v2.css?v=master-files-v2-1">
 <link rel="stylesheet" href="english-audio-v2.css?v=20261024-v21">
 <link rel="stylesheet" data-lambert-account href="shared-sync/account.css"><style id="lambert-hide-ai-studio-nav">html body .shell>aside nav#s1PrimaryNav .s1-nav-group .s1-nav-items>button.s1-ai-room-link[data-v="ai-studio"]{display:none!important}</style>
+<style id="workspace-refresh-style">.s1-date-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.workspace-refresh-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#workspaceRefreshButton{border:1px solid #d9d3e6;border-radius:9px;background:#fff;color:#655081;padding:8px 12px;font:inherit;cursor:pointer}#workspaceRefreshButton:disabled{opacity:.6;cursor:wait}#workspaceRefreshStatus{font-size:12px;color:#706578;max-width:350px}</style>
+<script defer src="workspace-refresh.js?v=20261225-refresh1"></script>
 </head>
 <body>
 <div id="lambertStartup" role="status" aria-live="polite"><strong>Lambert AI OS</strong><p id="lambertStartupMessage">正在打开工作台…</p><button id="lambertStartupRetry" type="button" hidden onclick="location.reload()">重新加载</button></div>

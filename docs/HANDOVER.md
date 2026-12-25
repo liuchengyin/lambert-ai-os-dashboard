@@ -74,3 +74,7 @@
 - 线上 /var/www/lambert/index.html 原位补丁，未整站覆盖。备份 /home/admin/lambert-deploy/backups/hide-ai-studio-20261225T083144Z/index.html。命令 t-sh0774vr736ojr4 首次补丁成功；随后增强 CSS 选择器优先级的命令 t-sh0774vuxnfrh1c 执行成功。
 - 浏览器实际打开首页，其他菜单保留，AI 接班工作室入口不可见、不占布局位置；DOM 检查 hidden=true、patchPresent=true。旧直达链接仍保留，本任务不关闭服务。
 - 恢复：移除 index.html 内 id=lambert-hide-ai-studio-nav 的 style 标签即可。无需清空或迁移数据库。仅阿里云发布。
+
+## 刷新工作台按钮（2026-12-25，进行中）
+- 用户要求增加刷新按钮，解决旧 AI 工作室地址与旧页面显示。工作分支 fix/workspace-refresh-20261225。
+- 范围：顶部按钮，先同步已保存数据再重载；编辑中窗口/未保存阅读笔记/同步失败/冲突时阻止刷新；旧 ai-studio 视图回首页。仅阿里云增量部署，不清数据。

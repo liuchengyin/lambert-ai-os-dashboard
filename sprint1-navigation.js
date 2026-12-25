@@ -93,7 +93,7 @@
   const save=id=>{try{(window.LambertPrivateStorage||localStorage).setItem(KEY,id)}catch{}};
   const normalize=id=>typeof id==='string'?id.trim():id;
   const fromUrl=()=>normalize(new URL(location.href).searchParams.get('view'));
-  const valid=id=>allowed.has(id);
+  const valid=id=>allowed.has(id)&&id!=='ai-studio';
   let current=null,pending=null,observer=null;
   const writeUrl=(id,push)=>{try{const url=new URL(location.href);url.searchParams.set('view',id);if(push&&url.href!==location.href)history.pushState(history.state,'',url);else if(!push)history.replaceState(history.state,'',url)}catch{}};
   const ready=id=>document.getElementById(id)?.classList.contains('view')&&document.querySelector('nav button[data-v="'+id+'"]');
