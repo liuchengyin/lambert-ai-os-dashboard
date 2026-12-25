@@ -201,3 +201,7 @@
 @media(max-width:860px){#reading .book-is-open #bookCanvasShell{flex:none;height:70vh;min-height:0;max-height:70vh}}
 #reading .has-bookshelf.book-is-open:fullscreen #bookCanvasShell,
 #reading .has-bookshelf.book-is-open.is-reader-maximized #bookCanvasShell{flex:1 1 0;height:0;min-height:0;max-height:none}
+
+#reading .book-epub-chapter{max-width:760px;margin:0 auto;padding:24px 28px 60px;background:#fff;color:#292733;font-size:18px;line-height:1.9;overflow-wrap:anywhere;user-select:text}
+#reading .book-epub-chapter p{margin:0 0 1em}#reading .book-epub-chapter pre{white-space:pre-wrap}
+@media(max-width:620px){#reading .book-epub-chapter{padding:16px;font-size:17px}}
