@@ -413,6 +413,6 @@
 (function(){
   if(document.body.dataset.lambertLinksStandalone==='true')return;
   if(!document.querySelector('link[href="dashboard-v5.css"]')){const l=document.createElement('link');l.rel='stylesheet';l.href='dashboard-v5.css';document.head.appendChild(l)}
-  if(!document.querySelector('script[src="dashboard-v5.js"]')){const s=document.createElement('script');s.src='dashboard-v5.js';s.defer=false;document.body.appendChild(s)}
+  if(!document.querySelector('script[src^="dashboard-v5.js"]')){const s=document.createElement('script');s.src='dashboard-v5.js?v=20261227-ui2';s.defer=false;document.body.appendChild(s)}
 })();
 

@@ -22,7 +22,7 @@
     const home=$('home'),head=home?.querySelector('.s1-head');
     if(head&&!home.querySelector('#aiDailyCard')){
       const card=node('section','s1-panel ai-daily-card');card.id='aiDailyCard';
-      head.insertAdjacentElement('afterend',card);draw();
+      home.append(card);draw();
     }
   }
   function renderTaskResult(){}
@@ -41,7 +41,7 @@
       return;
     }
     if(!result){
-      if(!notice)card.append(node('p','ai-note','尚无分析结果。首次分析需要先完成安全登录和 API 配置。'));
+      if(!notice)card.append(node('p','ai-note','暂无分析'));
       card.append(button('关闭 AI 自动分析',()=>{set(CONSENT,false);draw()},'ai-quiet'));
       return;
     }

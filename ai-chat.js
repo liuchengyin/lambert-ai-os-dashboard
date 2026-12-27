@@ -130,6 +130,7 @@
     // conversation, unsent message or reviewed draft survives task/project changes.
     let row=document.getElementById('homeAiRow');
     if(!row){row=el('div','home-ai-row');row.id='homeAiRow';anchor.before(row);row.append(anchor);}
+    document.getElementById('home')?.append(row);
     if(panel){row.append(panel);return}
     panel=el('section','ai-chat-panel');panel.id='aiChatPanel';
     const head=el('div','ai-card-heading');head.append(el('strong','','和 DeepSeek 一起推进'));

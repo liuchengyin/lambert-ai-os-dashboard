@@ -95,7 +95,7 @@
       return '<div class="s1-project" data-s1-project="'+esc(p.id)+'"><span class="s1-project-icon">◈</span><div><strong>'+esc(p.name)+'</strong><small>'+esc(p.status)+(p.due?' · 截止 '+esc(p.due):'')+(related.length?' · '+completed+'/'+related.length+' 任务完成':'')+'</small></div><span class="s1-chevron">›</span></div>';
     };
     home.innerHTML=[
-      '<div class="s1-head"><div><div class="s1-eyebrow">YOUR DAY · '+esc(today)+'</div><h2>今天，先完成最重要的事</h2><p>聚焦三件事，减少切换，持续推进。</p></div><button id="s1AddTask" class="s1-primary">＋ 新建任务</button></div>',
+      '<div class="s1-head"><button id="s1AddTask" class="s1-primary">＋ 新建任务</button></div>',
       '<div class="s1-metrics"><div class="s1-metric"><span>待办任务</span><strong>'+open.length+'</strong><small>尚未完成</small></div><div class="s1-metric '+(overdue.length?'s1-alert':'')+'"><span>已逾期</span><strong>'+overdue.length+'</strong><small>'+(overdue.length?'需要优先处理':'当前无逾期')+'</small></div><div class="s1-metric"><span>进行中项目</span><strong>'+active.length+'</strong><small>阶段目标</small></div><div class="s1-metric"><span>今日复盘</span><strong class="s1-review-stat">'+(reviewDone?'已记录':'待填写')+'</strong><small>每天留一点思考</small></div></div>',
       '<div class="s1-main"><div class="s1-left">',
       '<section class="s1-panel s1-focus"><div class="s1-panel-title"><div><span class="s1-kicker">01 · TODAY’S FOCUS</span><h3>今日 Top 3</h3><p>'+(chosen.length?'你手动指定的今日重点':'按优先级推荐，点击「设定」可以调整')+'</p></div><button id="defineTop3" class="s1-link">设定 Top 3 →</button></div><div class="s1-tasks">'+(top.length?top.map(taskRow).join(''):'<div class="s1-empty">暂无待办任务，先添加今天要做的第一件事。</div>')+'</div></section>',
