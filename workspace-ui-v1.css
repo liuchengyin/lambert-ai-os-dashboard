@@ -254,6 +254,7 @@ html body #home:before,html body #projects:before,html body #tasks:before,html b
 #home .ai-note{margin:4px 0 8px;line-height:1.5}
 #home .s1-panel-title p,#home .s1-metric small{display:none}
 #home .s1-main{align-items:start}
+#home .s1-check{width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important;flex:0 0 24px!important;padding:0!important;align-self:center}
 #tasks .tc-page-head{margin-bottom:8px;padding:0!important;min-height:0!important}
 #tasks .tc-page-head .tc-eyebrow,#tasks .tc-page-head h2{display:none!important}
 #tasks .tc-overview-row{display:block;margin-bottom:12px}
@@ -266,6 +267,8 @@ html body #home:before,html body #projects:before,html body #tasks:before,html b
 #projects .project-board-toolbar{padding:8px 0!important}
 #review .review-toolbar{margin:0 0 12px!important;padding:0!important;min-height:0!important}
 #review .review-toolbar>div:first-child{display:none!important}
+#writing .daily-meta-row #dwPretty{display:none!important}
+#writing .daily-feishu-target small,#writing .daily-note{display:none!important}
 #master{min-height:0!important}
 #master .mp-library{padding:0 0 24px!important;max-width:none!important}
 #master .mp-heading{padding:0!important;margin:0 0 12px!important;border:0!important;background:none!important;box-shadow:none!important;gap:8px}

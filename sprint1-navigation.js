@@ -155,7 +155,7 @@
     hideDupTitles(id);
     // 自适应日期显示：只在需要按日期操作的页面显示日期（review/writing/reading）
     const todayEl=document.getElementById('today');
-    if(todayEl) todayEl.hidden=!(['review','writing','reading'].includes(id));
+    if(todayEl) todayEl.hidden=true;
   }
   // 观察 activeView 变化
   const obs=new MutationObserver(updateTitle);

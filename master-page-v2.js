@@ -14,7 +14,7 @@ const more=document.createElement('details');more.className='mp-more';more.inner
 ['mpCloudSync','mpSafetyBackup','mpVerifyBackup','mpFromLogistics'].forEach(id=>more.appendChild($(id)));
 document.querySelector('#master .mp-heading-actions').append(more);
 const notice=s=>{$('mpNotice').textContent=s;};
-let loaded=false,loading=false,showTrash=false,all=[],current=null,bridge=null,pending=false,pendingExport=false,editorReady=false,dirty=false,pendingTimer=null;
+let loaded=false,loading=false,showTrash=false,all=[],current=null,bridge=null,pending=false,pendingExport=false,editorReady=false,dirty=false,pendingTimer=null,compareResolve=null;
 function safeXml(s){
  if(!draw.validXml(s))return false;
  try{const d=new DOMParser().parseFromString(s,'text/xml');return !d.querySelector('parsererror')&&['mxfile','mxGraphModel'].includes(d.documentElement?.localName);}
@@ -22,32 +22,38 @@ function safeXml(s){
 }
 const when=x=>{try{return new Date(x).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});}catch{return x;}};
 function svgPreview(xml){
- const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 380 220');svg.setAttribute('aria-hidden','true');
- const bg=document.createElementNS(svg.namespaceURI,'rect');bg.setAttribute('width','380');bg.setAttribute('height','220');bg.setAttribute('fill','#fbfaff');svg.append(bg);
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ svg.setAttribute('viewBox','0 0 380 220');svg.setAttribute('aria-hidden','true');
+ const ns=svg.namespaceURI;
+ const bg=document.createElementNS(ns,'rect');bg.setAttribute('width','380');bg.setAttribute('height','220');bg.setAttribute('fill','#fbfaff');svg.append(bg);
+ const fallback=()=>{const t=document.createElementNS(ns,'text');t.setAttribute('x','190');t.setAttribute('y','112');t.setAttribute('text-anchor','middle');t.setAttribute('fill','#8e86a0');t.setAttribute('font-size','15');t.textContent='draw.io';svg.append(t);};
  try{
-  const doc=new DOMParser().parseFromString(xml,'text/xml'),v=[...doc.querySelectorAll('mxCell[vertex="1"]')].slice(0,32).map(c=>{
+  const doc=new DOMParser().parseFromString(xml,'text/xml');
+  const cells=[...doc.querySelectorAll('mxCell[vertex="1"]')].map(c=>{
    const g=c.querySelector('mxGeometry');if(!g)return null;
-   return {x:Number(g.getAttribute('x')||0),y:Number(g.getAttribute('y')||0),w:Number(g.getAttribute('width')||120),h:Number(g.getAttribute('height')||44),label:c.getAttribute('value')||''};
-  }).filter(v=>v&&[v.x,v.y,v.w,v.h].every(Number.isFinite));
-  if(!v.length)throw Error('no_preview');
-  const minX=Math.min(...v.map(x=>x.x)),minY=Math.min(...v.map(x=>x.y)),maxX=Math.max(...v.map(x=>x.x+x.w)),maxY=Math.max(...v.map(x=>x.y+x.h));
-  const scale=Math.min(2.2,330/Math.max(maxX-minX,1),175/Math.max(maxY-minY,1));
-  const xoff=(380-(maxX-minX)*scale)/2,yoff=(220-(maxY-minY)*scale)/2;
-  for(const c of v){
-   const rect=document.createElementNS(svg.namespaceURI,'rect');
-   const x=xoff+(c.x-minX)*scale,y=yoff+(c.y-minY)*scale;
-   rect.setAttribute('x',x);rect.setAttribute('y',y);rect.setAttribute('width',Math.max(4,c.w*scale));rect.setAttribute('height',Math.max(4,c.h*scale));
-   rect.setAttribute('rx','5');rect.setAttribute('fill','#fff');rect.setAttribute('stroke','#a9a0bf');
-   svg.append(rect);
-   const t=document.createElementNS(svg.namespaceURI,'text');t.setAttribute('x',x+5);t.setAttribute('y',y+Math.min(16,c.h*scale/2));
-   t.setAttribute('fill','#5d517c');t.setAttribute('font-size','9');t.textContent=c.label.replace(/<[^>]*>/g,'').slice(0,17);svg.append(t);
+   const x=Number(g.getAttribute('x')),y=Number(g.getAttribute('y')),w=Number(g.getAttribute('width')),h=Number(g.getAttribute('height'));
+   if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return null;
+   return {x,y,w,h,label:c.getAttribute('value')||''};
+  }).filter(Boolean);
+  if(!cells.length){fallback();return svg;}
+  const minX=Math.min(...cells.map(c=>c.x)),minY=Math.min(...cells.map(c=>c.y));
+  const maxX=Math.max(...cells.map(c=>c.x+c.w)),maxY=Math.max(...cells.map(c=>c.y+c.h));
+  const scale=Math.min(2,340/Math.max(maxX-minX,1),180/Math.max(maxY-minY,1));
+  const ox=(380-(maxX-minX)*scale)/2,oy=(220-(maxY-minY)*scale)/2;
+  // The same bounds are used for all vertices. Sampling only the first cells
+  // previously made large drawings look like a crushed pile of labels.
+  for(const c of cells.slice(0,200)){
+   const x=ox+(c.x-minX)*scale,y=oy+(c.y-minY)*scale,w=c.w*scale,h=c.h*scale;
+   if(x+w<0||x>380||y+h<0||y>220)continue;
+   const rect=document.createElementNS(ns,'rect');
+   for(const [k,v] of Object.entries({x,y,width:Math.max(1,w),height:Math.max(1,h),rx:'2',fill:'#fff',stroke:'#b9b5c8'}))rect.setAttribute(k,String(v));svg.append(rect);
+   if(w<36||h<13)continue;
+   const text=document.createElementNS(ns,'text');text.setAttribute('x',String(x+3));text.setAttribute('y',String(y+Math.min(13,h/2)));text.setAttribute('fill','#514b61');text.setAttribute('font-size','8');text.textContent=c.label.replace(/<[^>]*>/g,'').slice(0,20);svg.append(text);
   }
- }catch{
-  const t=document.createElementNS(svg.namespaceURI,'text');t.setAttribute('x','190');t.setAttribute('y','112');t.setAttribute('text-anchor','middle');
-  t.setAttribute('fill','#a298b8');t.setAttribute('font-size','15');t.textContent='draw.io';svg.append(t);
- }
+ }catch{fallback();}
  return svg;
 }
+
 function tile(file){
  const card=el('article','mp-file-card');
  const thumb=el('button','mp-file-thumb');thumb.type='button';thumb.append(svgPreview(file.xml));thumb.onclick=()=>openFile(file.id);
@@ -126,8 +132,9 @@ function openEditor(file){
  document.body.classList.add('master-editing');
  bridge?.close();
  bridge=bridgeApi.create({frame:$('mpDrawFrame'),initialXml:file.xml,onStatus:event=>{
-  if(event==='loaded'){editorReady=true;dirty=true;notice('');$('mpSaveStatus').textContent='编辑器已就绪';}
+  if(event==='loaded'){editorReady=true;notice('');$('mpSaveStatus').textContent='已加载';}
  },onXml:async xml=>{
+  if(compareResolve){const resolve=compareResolve;compareResolve=null;resolve(safeXml(xml)?xml:null);return;}
   if(!pending)return; // Only direct Save/Export clicks may persist.
   if(!safeXml(xml)){resetPending();notice('draw.io 返回的图纸无效或超过大小限制，未覆盖旧文件。');return;}
   const exporting=pendingExport;
@@ -164,7 +171,16 @@ function requestSave(exporting=false){
 }
 async function back(){
  if(pending){notice('正在保存，请勿关闭文件。');return;}
- if(current&&!confirm('返回我的文件？如有未保存的图形修改，将不会保存。'))return;
+ if(current&&editorReady){
+  const xml=await new Promise(resolve=>{
+   const timer=setTimeout(()=>{compareResolve=null;resolve(null)},4000);
+   compareResolve=value=>{clearTimeout(timer);resolve(value)};
+   bridge.requestSave();
+  });
+  if(xml===null){notice('无法确认图纸是否已保存，请先保存后再返回。');return;}
+  const normalize=source=>source.replace(/\s+(?:modified|etag|pages|version)="[^"]*"/g,'');
+  if(normalize(xml)!==normalize(current.xml)&&!confirm('图纸有未保存的修改，确定返回吗？'))return;
+ }
  bridge?.close();bridge=null;current=null;editorReady=false;dirty=false;resetPending();
  document.body.classList.remove('master-editing');
  $('masterEditor').hidden=true;$('masterLibrary').hidden=false;
